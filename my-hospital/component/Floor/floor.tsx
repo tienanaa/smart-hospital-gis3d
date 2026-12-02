@@ -362,6 +362,14 @@ export default function Floor() {
               ? "Chưa có dữ liệu hình học cho chế độ xem này." : "Chưa có phòng trong cơ sở dữ liệu.")}
           </p>
         )}
+        {model?.lod4Warnings.length ? (
+          <details role="status" className="pointer-events-auto max-h-36 w-fit max-w-[min(32rem,90vw)] overflow-auto rounded-lg bg-amber-950/90 px-3 py-2 text-xs text-amber-100">
+            <summary className="cursor-pointer font-semibold">Chi tiết LOD 4 có vị trí bị bỏ qua ({model.lod4Warnings.length})</summary>
+            <ul className="mt-2 list-disc space-y-1 pl-4">
+              {model.lod4Warnings.map((warning) => <li key={warning}>{warning}</li>)}
+            </ul>
+          </details>
+        ) : null}
 
         <div className="pointer-events-none absolute right-3 top-[5px] z-20 flex max-h-[calc(100%-1rem)] max-w-[calc(100%-1.5rem)] flex-col items-end gap-2 overflow-visible sm:right-4">
           {!routeOpen && (
