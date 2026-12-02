@@ -170,7 +170,7 @@ export function RoutePopup({
 
   return (
     <section id="room-popup" role="dialog" aria-labelledby="route-popup-title"
-      className="pointer-events-auto flex max-h-[min(100%,65dvh)] min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-full sm:w-[24rem]">
+      className="pointer-events-auto flex max-h-[min(100%,65dvh)] min-h-0 w-full flex-col overflow-hidden rounded-2xl border  border-slate-200 bg-white shadow-2xl sm:max-h-full sm:w-[24rem]">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-2">
         <h2 id="route-popup-title" className="font-semibold text-slate-900">
           {exitMode ? "Thoát hiểm" : "Tìm đường"}
@@ -229,7 +229,7 @@ export function RoutePopup({
             </div>
           )}
 
-          <div className="flex gap-2 pt-1">
+          <div className="flex gap-2 pt-10">
             <button type="submit" disabled={!canFind}
               className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${exitMode ? "bg-red-700 hover:bg-red-800" : "bg-teal-700 hover:bg-teal-800"}`}>
               {status === "loading" ? "Đang tải mạng lưới…" : exitMode ? "Tìm lối thoát" : "Tìm đường"}

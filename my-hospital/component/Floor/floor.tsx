@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getRoomAuthors } from "@/lib/dijkstra";
 import type { DbVoxelState, RoomOption } from "@/lib/dijkstra";
 import { loadFireOverview, loadFireVoxels, type FireOverview } from "./fire";
 import { drawFire } from "./fireLayer";
@@ -210,6 +211,7 @@ export default function Floor() {
     .map((room) => ({
       solidid: room.solid.solidid,
       name: roomName(room),
+      authors: getRoomAuthors(room.solid.metadata),
       spacetype: room.solid.spacetype,
       floor_level: room.level ?? 0,
       nodeid: graph?.nodesOfRoom.get(room.solid.solidid)?.[0] ?? "",
@@ -224,7 +226,6 @@ export default function Floor() {
 
   function openRoute(mode: RouteMode, which?: RouteEnd, id?: string) {
     setListOpen(false);
-    setRoomId(null);
     setRouteOpen(true);
     if (mode !== routeMode) {
       setRouteMode(mode);
@@ -257,7 +258,7 @@ export default function Floor() {
   }
 
   const showList = !routeOpen && listOpen && visibleRooms.length > 0;
-  const shownRoom = routeOpen ? undefined : selectedRoom;
+  const shownRoom = selectedRoom;
   const popupOpen = routeOpen || Boolean(shownRoom || showList);
   const routable = (id: string) => !graph || graph.nodesOfRoom.has(id);
   const stepIndex = Math.max(0, timeSteps.indexOf(timeStep));
@@ -277,42 +278,15 @@ export default function Floor() {
   return (
     <section aria-label="Mô hình không gian bệnh viện" className="relative h-full overflow-hidden">
       <div ref={hostRef} className={hasGeometry ? "absolute inset-0" : "absolute inset-0 invisible"} aria-label="Mô hình bệnh viện 3D" />
+
       <div className="pointer-events-none absolute inset-0 flex flex-col gap-3 p-3 sm:p-4">
-        <div className="pointer-events-auto flex max-h-[45dvh] w-fit max-w-full shrink-0 flex-wrap items-center gap-2 overflow-y-auto rounded-xl border border-white/15 bg-neutral-950/90 p-2 text-white shadow-lg">
-          <h1 className="sr-only">Mô hình không gian bệnh viện</h1>
-          <div role="group" aria-label="Chọn tầng" className="flex flex-wrap gap-1">
-            {[null, ...levels].map((option) => (
-              <button key={option ?? "all"} type="button" aria-pressed={level === option}
-                onClick={() => selectFloor(option)}
-                className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/15 aria-pressed:bg-teal-700">
-                {option === null ? "Toàn bệnh viện" : `Tầng ${option}`}
-              </button>
-            ))}
-          </div>
-          <button ref={listButtonRef} type="button" disabled={!visibleRooms.length}
-            aria-expanded={showList} aria-controls={showList ? "room-popup" : undefined}
-            onClick={() => {
-              setRoomId(null);
-              setRouteOpen(false);
-              setPickTarget(null);
-              setListOpen(!showList);
-            }}
-            className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-teal-50 disabled:opacity-50">
-            Danh sách phòng{model ? ` (${visibleRooms.length})` : ""}
-          </button>
-          <button type="button" disabled={!model}
-            aria-expanded={routeOpen && routeMode === "room"}
-            onClick={() => routeOpen && routeMode === "room" ? closePopup() : openRoute("room")}
-            className="rounded-lg bg-amber-400 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-300 disabled:opacity-50">
-            Tìm đường
-          </button>
+         <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl bg-slate-950/90 p-2 w-fit ring-1 ring-white/20 shadow-xl">
           <button type="button" disabled={!model}
             aria-expanded={routeOpen && routeMode === "exit"}
             onClick={() => routeOpen && routeMode === "exit" ? closePopup() : openRoute("exit")}
             className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">
             Thoát hiểm
           </button>
-
           <div role="group" aria-label="Mô phỏng sự cố cháy"
             className={`flex flex-wrap items-center gap-2 rounded-lg px-2 py-1 ${fireActive ? "bg-red-950/80 ring-1 ring-red-500/60" : "bg-white/5"}`}>
             <label className="flex items-center gap-2 text-sm">
@@ -349,6 +323,29 @@ export default function Floor() {
             )}
             {fireError && <span role="alert" className="text-xs text-red-300">{fireError}</span>}
           </div>
+          </div>
+        <div className="pointer-events-auto flex max-h-[45dvh] w-fit max-w-full shrink-0 flex-wrap items-center gap-2 overflow-y-auto rounded-xl border border-white/15 p-2 text-white shadow-lg">
+          <h1 className="sr-only">Mô hình không gian bệnh viện</h1>
+          <div role="group" aria-label="Chọn tầng" className="flex flex-wrap gap-1 flex-col  bg-neutral-950/90 p-2 text-white shadow-lg gap-2 overflow-y-auto rounded-xl">
+            {[null, ...levels].map((option) => (
+              <button key={option ?? "all"} type="button" aria-pressed={level === option}
+                onClick={() => selectFloor(option)}
+                className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/15 aria-pressed:bg-teal-700">
+                {option === null ? "Toàn bệnh viện" : `Tầng ${option}`}
+              </button>
+            ))}
+            <button ref={listButtonRef} type="button" disabled={!visibleRooms.length}
+            aria-expanded={showList} aria-controls={showList ? "room-popup" : undefined}
+            onClick={() => {
+              setRoomId(null);
+              setRouteOpen(false);
+              setPickTarget(null);
+              setListOpen(!showList);
+            }}
+            className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-teal-50 disabled:opacity-50">
+            Danh sách phòng{model ? ` (${visibleRooms.length})` : ""}
+          </button>
+          </div>
         </div>
 
         {loadError ? (
@@ -365,9 +362,38 @@ export default function Floor() {
               ? "Chưa có dữ liệu hình học cho chế độ xem này." : "Chưa có phòng trong cơ sở dữ liệu.")}
           </p>
         )}
+        {model?.lod4Warnings.length ? (
+          <details role="status" className="pointer-events-auto max-h-36 w-fit max-w-[min(32rem,90vw)] overflow-auto rounded-lg bg-amber-950/90 px-3 py-2 text-xs text-amber-100">
+            <summary className="cursor-pointer font-semibold">Chi tiết LOD 4 có vị trí bị bỏ qua ({model.lod4Warnings.length})</summary>
+            <ul className="mt-2 list-disc space-y-1 pl-4">
+              {model.lod4Warnings.map((warning) => <li key={warning}>{warning}</li>)}
+            </ul>
+          </details>
+        ) : null}
 
-        <div className="flex min-h-0 flex-1 items-end justify-end sm:items-start">
-          {routeOpen ? (
+        <div className="pointer-events-none absolute right-3 top-[5px] z-20 flex max-h-[calc(100%-1rem)] max-w-[calc(100%-1.5rem)] flex-col items-end gap-2 overflow-visible sm:right-4">
+          {!routeOpen && (
+            <button type="button" disabled={!model}
+              aria-expanded={routeOpen}
+              onClick={() => openRoute("room")}
+              className="pointer-events-auto flex w-80 max-w-full items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-4 py-3 text-left text-sm text-slate-500 shadow-xl backdrop-blur hover:border-teal-500 hover:text-slate-700 disabled:opacity-50">
+              <span aria-hidden="true" className="text-lg">⌕</span>
+              <span className="flex-1">Tìm phòng hoặc chỉ đường...</span>
+              <span aria-hidden="true" className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-500">Tìm</span>
+            </button>
+          )}
+
+          <div className="pointer-events-none flex min-h-0 max-w-full flex-row items-start gap-2 overflow-x-auto overflow-y-auto">
+
+          {(shownRoom || showList) && (
+            <div className="pointer-events-auto">
+            <RoomPopup room={shownRoom} rooms={visibleRooms} onSelect={selectRoom} onClose={closePopup}
+              onRouteFrom={shownRoom && routable(shownRoom.solid.solidid) ? (id) => openRoute("room", "start", id) : undefined}
+              onRouteTo={shownRoom && routable(shownRoom.solid.solidid) ? (id) => openRoute("room", "end", id) : undefined} />
+            </div>
+          )}
+           {routeOpen && (
+            <div className="pointer-events-auto">
             <RoutePopup
               mode={routeMode}
               onModeChange={changeMode}
@@ -396,11 +422,9 @@ export default function Floor() {
               onClose={closePopup}
               onStepSelect={(stepLevel) => selectFloor(stepLevel)}
             />
-          ) : popupOpen && (
-            <RoomPopup room={shownRoom} rooms={visibleRooms} onSelect={selectRoom} onClose={closePopup}
-              onRouteFrom={shownRoom && routable(shownRoom.solid.solidid) ? (id) => openRoute("room", "start", id) : undefined}
-              onRouteTo={shownRoom && routable(shownRoom.solid.solidid) ? (id) => openRoute("room", "end", id) : undefined} />
+            </div>
           )}
+          </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-end gap-2">
           {shownFire && fireConfig && (
@@ -414,13 +438,14 @@ export default function Floor() {
                 Khói ≥ {fireConfig.smoke_penalty}</li>
             </ul>
           )}
-          {hasGeometry && !sceneError && !popupOpen && (
-            <p className="hidden w-fit rounded-lg bg-black/80 px-3 py-2 text-sm text-slate-200 sm:block">
+
+        </div>
+      </div>
+       {hasGeometry && !sceneError && !popupOpen && (
+            <p className="hidden w-fit rounded-lg bg-black/80 px-3 py-2 text-sm text-slate-200 sm:block ">
               Kéo để xoay · Cuộn để thu phóng · Kéo chuột phải để dịch chuyển · Bấm để chọn phòng
             </p>
           )}
-        </div>
-      </div>
     </section>
   );
 }
