@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import type { Json } from "@/lib/db/database.types";
 import type { Vertex, Edge, Solid, Face, GeometryData, FloorModel, Room } from "./types";
+import { makeRoomLabel } from "./roomLabel";
+import { roomName } from "./RoomDetails";
 
 const roomHeight = 3;
 const spaceColors: Record<string, number> = {
@@ -196,6 +198,17 @@ export function buildFloorModel(data: GeometryData): FloorModel {
       new THREE.LineBasicMaterial({ color: 0xffffff }),
     );
     room.add(outline);
+
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    const label = makeRoomLabel(
+      roomName({ solid, level, mesh: room }),
+      new THREE.Vector2((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2),
+      Math.max(box.max.x - box.min.x, box.max.y - box.min.y),
+      roomHeight,
+    );
+    if (label) room.add(label);
+
     group.add(room);
     rooms.push({ solid, level, mesh: room });
   }

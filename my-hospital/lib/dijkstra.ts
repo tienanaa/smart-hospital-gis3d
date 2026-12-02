@@ -71,6 +71,7 @@ export interface DbVoxelState {
 export interface RoomOption {
   solidid: string;
   name: string;
+  authors?: string;
   spacetype: string;
   floor_level: number;
   nodeid: string;
@@ -111,23 +112,27 @@ export function buildRoomOptions(
     const nodeid = solidToNode.get(solid.solidid);
     if (!nodeid) continue;
 
-    let parsedName = solid.solidid;
+    let metadata: Record<string, unknown> | null = null;
     if (solid.metadata) {
       if (typeof solid.metadata === "string") {
         try {
-          const obj = JSON.parse(solid.metadata);
-          if (obj?.name) parsedName = String(obj.name);
+          const parsed = JSON.parse(solid.metadata);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) metadata = parsed;
         } catch {
-          parsedName = solid.solidid;
+          metadata = null;
         }
-      } else if (typeof solid.metadata.name === "string") {
-        parsedName = solid.metadata.name;
+      } else {
+        metadata = solid.metadata;
       }
     }
+    const parsedName = typeof metadata?.name === "string" && metadata.name.trim()
+      ? metadata.name.trim()
+      : solid.solidid;
 
     rooms.push({
       solidid: solid.solidid,
       name: parsedName,
+      authors: getRoomAuthors(metadata),
       spacetype: solid.spacetype,
       floor_level: solid.floor_level,
       nodeid,
@@ -144,25 +149,58 @@ function normalizeVietnamese(str: string): string {
   return str
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
+    .replace(/[??]/g, "d")
     .toLowerCase()
-    .trim();
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+/** Extract author names from object or JSON string metadata. */
+export function getRoomAuthors(metadata: unknown): string {
+  let parsed = metadata;
+  if (typeof parsed === "string") {
+    try {
+      parsed = JSON.parse(parsed);
+    } catch {
+      return "";
+    }
+  }
+  if (!parsed || typeof parsed !== "object") return "";
+
+  const authorKeys = new Set(["author", "authors", "authorname", "authorsname", "creator", "createdby", "tacgia"]);
+  const names: string[] = [];
+  const visit = (value: unknown) => {
+    if (typeof value === "string" && value.trim()) names.push(value.trim());
+    else if (Array.isArray(value)) value.forEach(visit);
+    else if (value && typeof value === "object") {
+      for (const [key, child] of Object.entries(value)) {
+        const normalizedKey = normalizeVietnamese(key).replace(/[^a-z0-9]/g, "");
+        if (authorKeys.has(normalizedKey)) visit(child);
+        else if (child && typeof child === "object") visit(child);
+      }
+    }
+  };
+  visit(parsed);
+  return [...new Set(names)].join(" ");
 }
 
 export function searchRooms(
   rooms: RoomOption[],
   keyword: string,
 ): RoomOption[] {
-  const q = normalizeVietnamese(keyword);
-  if (!q) return rooms;
+  const terms = normalizeVietnamese(keyword).split(" ").filter(Boolean);
+  if (!terms.length) return rooms;
 
-  return rooms.filter(
-    (room) =>
-      normalizeVietnamese(room.name).includes(q) ||
-      normalizeVietnamese(room.solidid).includes(q) ||
-      `tang ${room.floor_level}`.includes(q),
-  );
+  return rooms.filter((room) => {
+    const searchable = normalizeVietnamese([
+      room.name,
+      room.solidid,
+      room.authors ?? "",
+      room.spacetype,
+      `tang ${room.floor_level}`,
+    ].join(" "));
+    return terms.every((term) => searchable.includes(term));
+  });
 }
 
 // ==========================================

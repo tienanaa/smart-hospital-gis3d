@@ -36,6 +36,11 @@ export function updateFloorScene(
 
 function disposeObject(object: THREE.Object3D) {
   object.traverse((child) => {
+    if (child instanceof THREE.Sprite) {
+      child.material.map?.dispose();
+      child.material.dispose();
+      return;
+    }
     if (child instanceof THREE.Mesh || child instanceof THREE.Line) {
       child.geometry.dispose();
       const materials = Array.isArray(child.material)
