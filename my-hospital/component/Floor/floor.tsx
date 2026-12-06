@@ -91,12 +91,18 @@ export default function Floor() {
       return;
     }
     setListOpen(false);
+    setRouteOpen(false);
+    setPickTarget(null);
     setRoomId(id);
   }, [setRouteEndpoint]);
 
-  const closePopup = useCallback(() => {
+  const closeRoomPopup = useCallback(() => {
     setListOpen(false);
     setRoomId(null);
+    listButtonRef.current?.focus();
+  }, []);
+
+  const closeRoutePopup = useCallback(() => {
     setRouteOpen(false);
     setPickTarget(null);
     listButtonRef.current?.focus();
@@ -243,6 +249,7 @@ export default function Floor() {
 
   function openRoute(mode: RouteMode, which?: RouteEnd, id?: string) {
     setListOpen(false);
+    setRoomId(null);
     setRouteOpen(true);
     if (mode !== routeMode) {
       setRouteMode(mode);
@@ -275,7 +282,7 @@ export default function Floor() {
   }
 
   const showList = !routeOpen && listOpen && visibleRooms.length > 0;
-  const shownRoom = selectedRoom;
+  const shownRoom = routeOpen ? undefined : selectedRoom;
   const popupOpen = routeOpen || Boolean(shownRoom || showList);
   const routable = (id: string) => !graph || graph.nodesOfRoom.has(id);
   const stepIndex = Math.max(0, timeSteps.indexOf(timeStep));
@@ -286,11 +293,14 @@ export default function Floor() {
   useEffect(() => {
     if (!popupOpen) return;
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closePopup();
+      if (event.key === "Escape") {
+        if (routeOpen) closeRoutePopup();
+        else closeRoomPopup();
+      }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [popupOpen, closePopup]);
+  }, [popupOpen, routeOpen, closeRoomPopup, closeRoutePopup]);
 
   return (
     <section aria-label="Mô hình không gian bệnh viện" className="relative h-full overflow-hidden">
@@ -300,7 +310,7 @@ export default function Floor() {
          <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl bg-slate-950/90 p-2 w-fit ring-1 ring-white/20 shadow-xl">
           <button type="button" disabled={!model}
             aria-expanded={routeOpen && routeMode === "exit"}
-            onClick={() => routeOpen && routeMode === "exit" ? closePopup() : openRoute("exit")}
+            onClick={() => routeOpen && routeMode === "exit" ? closeRoutePopup() : openRoute("exit")}
             className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">
             Thoát hiểm
           </button>
@@ -410,7 +420,7 @@ export default function Floor() {
 
           {(shownRoom || showList) && (
             <div className="pointer-events-auto">
-            <RoomPopup room={shownRoom} rooms={visibleRooms} onSelect={selectRoom} onClose={closePopup}
+            <RoomPopup room={shownRoom} rooms={visibleRooms} onSelect={selectRoom} onClose={closeRoomPopup}
               onRouteFrom={shownRoom && routable(shownRoom.solid.solidid) ? (id) => openRoute("room", "start", id) : undefined}
               onRouteTo={shownRoom && routable(shownRoom.solid.solidid) ? (id) => openRoute("room", "end", id) : undefined} />
             </div>
@@ -442,7 +452,7 @@ export default function Floor() {
               onFind={findRoute}
               route={route}
               onClear={() => setRouteQuery(null)}
-              onClose={closePopup}
+              onClose={closeRoutePopup}
               onStepSelect={(stepLevel) => selectFloor(stepLevel)}
             />
             </div>

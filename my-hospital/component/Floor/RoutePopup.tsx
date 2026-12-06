@@ -169,7 +169,7 @@ export function RoutePopup({
   const minutes = route?.ok ? Math.max(1, Math.round(unitsToMeters(route.distance) / 1.2 / 60)) : 0;
 
   return (
-    <section id="room-popup" role="dialog" aria-labelledby="route-popup-title"
+    <section id="route-popup" role="dialog" aria-labelledby="route-popup-title"
       className="pointer-events-auto flex max-h-[min(100%,65dvh)] min-h-0 w-full flex-col overflow-hidden rounded-2xl border  border-slate-200 bg-white shadow-2xl sm:max-h-full sm:w-[24rem]">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-2">
         <h2 id="route-popup-title" className="font-semibold text-slate-900">
