@@ -49,6 +49,13 @@ export type Database = {
         solid_list: Json;
         description: string | null;
       }>;
+      infor_solid: Table<{
+        solidid: string;
+        room_name: string;
+        floor_level: number;
+        room_type: string;
+        description: string | null;
+      }>;
       node: Table<{
         nodeid: string;
         x: number;
