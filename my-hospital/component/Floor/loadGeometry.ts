@@ -1,4 +1,5 @@
 import type { Vertex, Edge, Solid, Face, GeometryData } from "./types";
+import type { DbArc, DbNode, DbNodeSolid } from "@/lib/dijkstra";
 
 const pageSize = 100;
 
@@ -59,5 +60,23 @@ export async function loadGeometry(): Promise<GeometryData> {
     fetchResource<Solid>("solids"),
     fetchResource<Face>("faces"),
   ]);
-  return { vertices, edges, solids, faces };
+  const [nodesResult, nodeSolidsResult, arcsResult] = await Promise.allSettled([
+    fetchResource<DbNode>("nodes"),
+    fetchResource<DbNodeSolid>("node_solid"),
+    fetchResource<DbArc>("arcs"),
+  ]);
+  const nodeDataWarnings: string[] = [];
+  if (nodesResult.status === "rejected") nodeDataWarnings.push("Không tải được node mạng.");
+  if (nodeSolidsResult.status === "rejected") nodeDataWarnings.push("Không tải được liên kết node–phòng.");
+  if (arcsResult.status === "rejected") nodeDataWarnings.push("Không tải được các đoạn mạng để kiểm tra lối đi.");
+  return {
+    vertices,
+    edges,
+    solids,
+    faces,
+    nodes: nodesResult.status === "fulfilled" ? nodesResult.value : [],
+    nodeSolids: nodeSolidsResult.status === "fulfilled" ? nodeSolidsResult.value : [],
+    arcs: arcsResult.status === "fulfilled" ? arcsResult.value : [],
+    nodeDataWarnings,
+  };
 }

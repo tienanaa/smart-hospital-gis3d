@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import type { Json } from "@/lib/db/database.types";
 import type { Vertex, Edge, Solid, Face, GeometryData, FloorModel, Room } from "./types";
+import { makeRoomLabel } from "./roomLabel";
+import { roomName } from "./RoomDetails";
+import { computeLod4Layout, lod4Config, type Lod4Bench, type Lod4Door, type Lod4Footprint } from "./lod4Layout";
 
 const roomHeight = 3;
 const spaceColors: Record<string, number> = {
@@ -148,7 +151,10 @@ export function buildFloorModel(data: GeometryData): FloorModel {
     floorFacesBySolid.set(face.solidid, faces);
   }
   const groups = new Map<number, THREE.Group>();
+  const lod4Layer = new THREE.Group();
+  lod4Layer.name = "lod-4-details";
   const rooms: Room[] = [];
+  const roomFootprints: Lod4Footprint[] = [];
   let skippedCount = 0;
 
   for (const solid of data.solids) {
@@ -181,6 +187,9 @@ export function buildFloorModel(data: GeometryData): FloorModel {
     const geometry = makeRoomGeometry(polygon);
     const baseZ = polygon.reduce((sum, vertex) => sum + vertex.z, 0) /
       polygon.length;
+    const metadataRoomName = solid.metadata && typeof solid.metadata === "object" && !Array.isArray(solid.metadata) &&
+      typeof solid.metadata.name === "string" ? solid.metadata.name : "";
+    roomFootprints.push({ solidId: solid.solidid, name: metadataRoomName, spaceType: solid.spacetype, level, polygon, baseZ });
     const material = new THREE.MeshStandardMaterial({
       color: getRoomColor(solid),
       transparent: true,
@@ -196,12 +205,30 @@ export function buildFloorModel(data: GeometryData): FloorModel {
       new THREE.LineBasicMaterial({ color: 0xffffff }),
     );
     room.add(outline);
+
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    const label = makeRoomLabel(
+      roomName({ solid, level, mesh: room }),
+      new THREE.Vector2((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2),
+      Math.max(box.max.x - box.min.x, box.max.y - box.min.y),
+      roomHeight,
+    );
+    if (label) room.add(label);
+
     group.add(room);
     rooms.push({ solid, level, mesh: room });
   }
 
   for (const group of groups.values()) {
     group.add(makeFloorSlab(group));
+  }
+
+  const lod4Layout = computeLod4Layout(roomFootprints, data.nodes, data.nodeSolids, data.arcs, data.nodeDataWarnings);
+  if (lod4Layout.doors.length || lod4Layout.benches.length) {
+    const lod4Assets = createLod4Assets();
+    for (const door of lod4Layout.doors) addDoorMesh(lod4Layer, door, lod4Assets);
+    for (const bench of lod4Layout.benches) addBenchMesh(lod4Layer, bench, lod4Assets);
   }
 
   return {
@@ -212,9 +239,79 @@ export function buildFloorModel(data: GeometryData): FloorModel {
     skippedCount,
     routeLayer: Object.assign(new THREE.Group(), { name: "route" }),
     fireLayer: Object.assign(new THREE.Group(), { name: "fire" }),
+    lod4Layer,
+    lod4Warnings: lod4Layout.warnings,
   };
 }
 
+type Lod4Assets = {
+  unitBox: THREE.BoxGeometry;
+  frameMaterial: THREE.MeshStandardMaterial;
+  doorMaterial: THREE.MeshStandardMaterial;
+  benchWood: THREE.MeshStandardMaterial;
+  benchMetal: THREE.MeshStandardMaterial;
+};
+
+function createLod4Assets(): Lod4Assets {
+  return {
+    unitBox: new THREE.BoxGeometry(1, 1, 1),
+    frameMaterial: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 }),
+    doorMaterial: new THREE.MeshStandardMaterial({ color: 0x9a6b45, roughness: 0.75 }),
+    benchWood: new THREE.MeshStandardMaterial({ color: 0x8b6245, roughness: 0.75 }),
+    benchMetal: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.35 }),
+  };
+}
+
+function addDoorMesh(layer: THREE.Group, door: Lod4Door, assets: Lod4Assets) {
+  const group = new THREE.Group();
+  group.name = `room-door-${door.solidId}`;
+  group.userData.level = door.level;
+  const tangentAngle = Math.atan2(door.tangent.y, door.tangent.x);
+  const localY = { x: -door.tangent.y, y: door.tangent.x };
+  const normalSign = door.normal.x * localY.x + door.normal.y * localY.y >= 0 ? 1 : -1;
+  group.position.set(door.position.x + door.normal.x * 0.06, door.position.y + door.normal.y * 0.06, door.baseZ);
+  group.rotation.z = tangentAngle;
+  const frame = new THREE.Mesh(assets.unitBox, assets.frameMaterial);
+  frame.scale.set(lod4Config.doorWidth + 0.16, 0.12, lod4Config.doorHeight + 0.12);
+  frame.position.set(0, normalSign * 0.06, (lod4Config.doorHeight + 0.12) / 2);
+  group.add(frame);
+  const leaf = new THREE.Mesh(assets.unitBox, assets.doorMaterial);
+  leaf.scale.set(lod4Config.doorWidth, 0.06, lod4Config.doorHeight);
+  leaf.position.set(0, normalSign * 0.07, lod4Config.doorHeight / 2);
+  group.add(leaf);
+  layer.add(group);
+}
+
+function addBenchMesh(layer: THREE.Group, bench: Lod4Bench, assets: Lod4Assets) {
+  const group = new THREE.Group();
+  group.name = bench.compact ? "compact-corridor-bench" : "corridor-bench";
+  group.userData.level = bench.level;
+  const tangentAngle = Math.atan2(bench.tangent.y, bench.tangent.x);
+  const localY = { x: -bench.tangent.y, y: bench.tangent.x };
+  const wallDirection = { x: -bench.normal.x, y: -bench.normal.y };
+  const backSign = wallDirection.x * localY.x + wallDirection.y * localY.y >= 0 ? 1 : -1;
+  group.position.set(bench.center.x, bench.center.y, bench.baseZ);
+  group.rotation.z = tangentAngle;
+  const seatDepth = lod4Config.benchDepth;
+  const seatHeight = 0.46;
+  const seat = new THREE.Mesh(assets.unitBox, assets.benchWood);
+  seat.scale.set(bench.length, seatDepth, 0.12);
+  seat.position.z = seatHeight;
+  group.add(seat);
+  const back = new THREE.Mesh(assets.unitBox, assets.benchWood);
+  back.scale.set(bench.length, 0.1, 0.48);
+  back.position.set(0, backSign * (seatDepth / 2 + 0.05), seatHeight + 0.28);
+  group.add(back);
+  const legCount = Math.max(2, Math.ceil(bench.length / 1.5) + 1);
+  for (let index = 0; index < legCount; index += 1) {
+    const along = (index / (legCount - 1) - 0.5) * bench.length * 0.9;
+    const leg = new THREE.Mesh(assets.unitBox, assets.benchMetal);
+    leg.scale.set(0.08, 0.08, seatHeight);
+    leg.position.set(along, 0, seatHeight / 2);
+    group.add(leg);
+  }
+  layer.add(group);
+}
 function makeFloorSlab(rooms: THREE.Group) {
   const bounds = new THREE.Box3().setFromObject(rooms);
   const size = bounds.getSize(new THREE.Vector3());

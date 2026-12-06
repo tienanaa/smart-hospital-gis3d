@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import type { Database } from "@/lib/db/database.types";
+import type { DbArc, DbNode, DbNodeSolid } from "@/lib/dijkstra";
 
 export type Vertex = Database["public"]["Tables"]["udm_vertex"]["Row"];
 export type Edge = Database["public"]["Tables"]["udm_edge"]["Row"];
@@ -10,6 +11,10 @@ export type GeometryData = {
   edges: Edge[];
   solids: Solid[];
   faces: Face[];
+  nodes: DbNode[];
+  nodeSolids: DbNodeSolid[];
+  arcs: DbArc[];
+  nodeDataWarnings?: string[];
 };
 
 export type FloorGroup = {
@@ -25,6 +30,9 @@ export type FloorModel = {
   routeLayer: THREE.Group;
   /** Lớp vẽ voxel khói/nhiệt của kịch bản cháy */
   fireLayer: THREE.Group;
+  /** Chi tiết hành lang, chỉ hiển thị ở mức zoom gần nhất */
+  lod4Layer: THREE.Group;
+  lod4Warnings: string[];
 };
 
 export type Room = { solid: Solid; level: number | null; mesh: THREE.Mesh<THREE.ExtrudeGeometry, THREE.MeshStandardMaterial> | null };
