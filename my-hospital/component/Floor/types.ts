@@ -33,6 +33,8 @@ export type FloorModel = {
   /** Chi tiết hành lang, chỉ hiển thị ở mức zoom gần nhất */
   lod4Layer: THREE.Group;
   lod4Warnings: string[];
+  /** Lớp vỏ mặt ngoài bệnh viện (tự động ẩn khi xem từng tầng hoặc có cháy) */
+  exteriorLayer?: THREE.Group;
 };
 
 export type Room = { solid: Solid; level: number | null; mesh: THREE.Mesh<THREE.ExtrudeGeometry, THREE.MeshStandardMaterial> | null };

@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { buildExteriorLayer } from "./exteriorLayer";
 import { attachRoomPicking } from "./roomPicking";
 import { filterLayerByLevel } from "./routeLayer";
 import type { FloorModel } from "./types";
@@ -14,6 +15,8 @@ export function updateFloorScene(
   marks: RouteMarks = { start: null, end: null },
   /** Làm mờ khối phòng để nhìn thấy khói/lửa bên trong */
   ghostRooms = false,
+  /** Hiển thị mặt ngoài tòa nhà khi xem toàn bệnh viện ở chế độ thường */
+  showExterior = true,
 ) {
   for (const floor of model.floors) {
     floor.group.visible = level === null || floor.level === level;
@@ -36,6 +39,9 @@ export function updateFloorScene(
   }
   filterLayerByLevel(model.routeLayer, level);
   filterLayerByLevel(model.fireLayer, level);
+  if (model.exteriorLayer) {
+    model.exteriorLayer.visible = showExterior && level === null && !ghostRooms;
+  }
 }
 
 function disposeObject(object: THREE.Object3D) {
@@ -105,6 +111,9 @@ export function useFloorScene(
     scene.add(model.fireLayer);
     scene.add(model.lod4Layer);
     model.lod4Layer.visible = true;
+    const exteriorLayer = buildExteriorLayer(model.rooms);
+    model.exteriorLayer = exteriorLayer;
+    scene.add(exteriorLayer);
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.7));
     const keyLight = new THREE.DirectionalLight(0xffffff, 0.8);
@@ -137,6 +146,11 @@ export function useFloorScene(
       scene.remove(model.fireLayer);
       scene.remove(model.lod4Layer);
       disposeObject(model.lod4Layer);
+      if (model.exteriorLayer) {
+        scene.remove(model.exteriorLayer);
+        disposeObject(model.exteriorLayer);
+        model.exteriorLayer = undefined;
+      }
       for (const floor of sceneFloors) {
         disposeObject(floor.group);
       }
