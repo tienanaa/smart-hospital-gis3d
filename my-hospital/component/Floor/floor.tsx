@@ -6,6 +6,7 @@ import type { DbVoxelState, RoomOption } from "@/lib/dijkstra";
 import { loadFireOverview, loadFireVoxels, type FireOverview } from "./fire";
 import { drawFire } from "./fireLayer";
 import { loadGeometry } from "./loadGeometry";
+import { applyLod4DbLayer, loadLod4DbData, type Lod4DbData } from "./lod4DbLayer";
 import { buildFloorModel } from "./roomGeometry";
 import { RoomPopup } from "./RoomPopup";
 import { roomName } from "./RoomDetails";
@@ -45,6 +46,8 @@ export default function Floor() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sceneError, setSceneError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [lod4DbData, setLod4DbData] = useState<Lod4DbData | null>(null);
+  const [showExterior, setShowExterior] = useState(true);
 
   // Tìm đường
   const [graph, setGraph] = useState<RoutingGraph | null>(null);
@@ -193,12 +196,26 @@ export default function Floor() {
   }, [model, shownFire, fireConfig]);
 
   useEffect(() => {
+    let active = true;
+    loadLod4DbData().then((data) => {
+      if (active) setLod4DbData(data);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (model && lod4DbData) {
+      applyLod4DbLayer(model.lod4Layer, lod4DbData, model.rooms);
+    }
+  }, [model, lod4DbData]);
+
+  useEffect(() => {
     if (model) {
       updateFloorScene(model, level, roomId, showMarks
         ? { start: routeStart, end: markEnd }
-        : { start: null, end: null }, shownFire !== null);
+        : { start: null, end: null }, shownFire !== null, showExterior);
     }
-  }, [model, level, roomId, route, showMarks, routeStart, markEnd, shownFire]);
+  }, [model, level, roomId, route, showMarks, routeStart, markEnd, shownFire, lod4DbData, showExterior]);
 
   const visibleRooms = rooms.filter((room) => level === null || room.level === level);
   const selectedRoom = visibleRooms.find((room) => room.solid.solidid === roomId);
@@ -334,6 +351,12 @@ export default function Floor() {
                 {option === null ? "Toàn bệnh viện" : `Tầng ${option}`}
               </button>
             ))}
+            <button type="button" disabled={!model || level !== null || shownFire !== null}
+              aria-pressed={showExterior && level === null && shownFire === null}
+              onClick={() => setShowExterior((value) => !value)}
+              className="rounded-lg border border-white/20 px-3 py-2 text-sm font-medium hover:bg-white/15 aria-pressed:bg-sky-700 disabled:opacity-40">
+              Mặt ngoài
+            </button>
             <button ref={listButtonRef} type="button" disabled={!visibleRooms.length}
             aria-expanded={showList} aria-controls={showList ? "room-popup" : undefined}
             onClick={() => {
