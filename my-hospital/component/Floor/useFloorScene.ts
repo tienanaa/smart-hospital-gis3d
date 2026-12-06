@@ -30,8 +30,9 @@ export function updateFloorScene(
     const material = room.mesh.material;
     material.emissive.setHex(emissive);
     const marked = id === marks.start || id === marks.end;
-    material.opacity = ghostRooms && !marked ? 0.28 : 1;
-    material.depthWrite = !ghostRooms || marked;
+    const isStaircase = room.solid.spacetype.toLowerCase() === "staircase";
+    material.opacity = isStaircase && !marked ? 0.18 : ghostRooms && !marked ? 0.28 : 1;
+    material.depthWrite = !(isStaircase && !marked) && (!ghostRooms || marked);
   }
   filterLayerByLevel(model.routeLayer, level);
   filterLayerByLevel(model.fireLayer, level);
@@ -87,7 +88,6 @@ export function useFloorScene(
     const center = bounds.getCenter(new THREE.Vector3());
     const size = bounds.getSize(new THREE.Vector3());
     const maxDimension = Math.max(size.x, size.y, size.z, 10);
-    const lod4Distance = Math.max(18, maxDimension * 0.3);
 
     const gridSize = Math.max(size.x, size.y, 30) * 2.25;
    const cellSize = 2; // <-- Đổi số này (ví dụ từ 1 lên 2, 3, 5...) để ô lưới to hơn
@@ -104,7 +104,7 @@ export function useFloorScene(
     scene.add(model.routeLayer);
     scene.add(model.fireLayer);
     scene.add(model.lod4Layer);
-    model.lod4Layer.visible = false;
+    model.lod4Layer.visible = true;
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.7));
     const keyLight = new THREE.DirectionalLight(0xffffff, 0.8);
@@ -191,8 +191,6 @@ export function useFloorScene(
     const animate = () => {
       animationFrame = window.requestAnimationFrame(animate);
       controls?.update();
-      // LOD 4 bật các chi tiết ghế khi camera vào gần khu vực hành lang.
-      model.lod4Layer.visible = (controls?.getDistance() ?? Infinity) <= lod4Distance;
       renderer?.render(scene, camera);
     };
     animate();
