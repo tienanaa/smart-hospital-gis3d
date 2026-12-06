@@ -1,104 +1,158 @@
-CREATE EXTENSION IF NOT EXISTS postgis;
-CREATE EXTENSION IF NOT EXISTS pgrouting;
+-- WARNING: This schema is for context only and is not meant to be run.
+-- Table order and constraints may not be valid for execution.
 
-CREATE TABLE IF NOT EXISTS UDM_Vertex (
-    VertexID VARCHAR(50) PRIMARY KEY,
-    x FLOAT NOT NULL,
-    y FLOAT NOT NULL,
-    z FLOAT NOT NULL
+CREATE TABLE public.spatial_ref_sys (
+  srid integer NOT NULL CHECK (srid > 0 AND srid <= 998999),
+  auth_name character varying,
+  auth_srid integer,
+  srtext character varying,
+  proj4text character varying,
+  CONSTRAINT spatial_ref_sys_pkey PRIMARY KEY (srid)
 );
-
-CREATE TABLE IF NOT EXISTS UDM_Edge (
-    EdgeID VARCHAR(50) PRIMARY KEY,
-    Start_Vertex VARCHAR(50) NOT NULL REFERENCES UDM_Vertex(VertexID) ON DELETE RESTRICT,
-    End_Vertex VARCHAR(50) NOT NULL REFERENCES UDM_Vertex(VertexID) ON DELETE RESTRICT,
-    Adjacent_Faces JSONB NOT NULL DEFAULT '[]'::jsonb
+CREATE TABLE public.udm_vertex (
+  vertexid character varying NOT NULL,
+  x double precision NOT NULL,
+  y double precision NOT NULL,
+  z double precision NOT NULL,
+  CONSTRAINT udm_vertex_pkey PRIMARY KEY (vertexid)
 );
-
-CREATE TABLE IF NOT EXISTS UDM_Solid (
-    SolidID VARCHAR(50) PRIMARY KEY,
-    SpaceType VARCHAR(50) NOT NULL,
-    Face_List JSONB NOT NULL DEFAULT '[]'::jsonb,
-    Metadata JSONB DEFAULT '{}'::jsonb 
+CREATE TABLE public.udm_edge (
+  edgeid character varying NOT NULL,
+  start_vertex character varying NOT NULL,
+  end_vertex character varying NOT NULL,
+  adjacent_faces jsonb NOT NULL DEFAULT '[]'::jsonb,
+  CONSTRAINT udm_edge_pkey PRIMARY KEY (edgeid),
+  CONSTRAINT udm_edge_start_vertex_fkey FOREIGN KEY (start_vertex) REFERENCES public.udm_vertex(vertexid),
+  CONSTRAINT udm_edge_end_vertex_fkey FOREIGN KEY (end_vertex) REFERENCES public.udm_vertex(vertexid)
 );
-
-CREATE TABLE IF NOT EXISTS UDM_Face (
-    FaceID VARCHAR(50) PRIMARY KEY,
-    SolidID VARCHAR(50) NOT NULL REFERENCES UDM_Solid(SolidID) ON DELETE CASCADE,
-    SurfaceType VARCHAR(50) NOT NULL, 
-    Edge_List JSONB NOT NULL
+CREATE TABLE public.udm_solid (
+  solidid character varying NOT NULL,
+  spacetype character varying NOT NULL,
+  face_list jsonb NOT NULL DEFAULT '[]'::jsonb,
+  metadata jsonb DEFAULT '{}'::jsonb,
+  floor_level smallint,
+  CONSTRAINT udm_solid_pkey PRIMARY KEY (solidid)
 );
-
-CREATE TABLE IF NOT EXISTS UDM_Complex (
-    ComplexID VARCHAR(50) PRIMARY KEY,
-    Complex_Name VARCHAR(100) NOT NULL,
-    Solid_List JSONB NOT NULL DEFAULT '[]'::jsonb, 
-    Description TEXT
+CREATE TABLE public.udm_face (
+  faceid character varying NOT NULL,
+  solidid character varying NOT NULL,
+  surfacetype character varying NOT NULL,
+  edge_list jsonb NOT NULL,
+  CONSTRAINT udm_face_pkey PRIMARY KEY (faceid),
+  CONSTRAINT udm_face_solidid_fkey FOREIGN KEY (solidid) REFERENCES public.udm_solid(solidid)
 );
--- mô hình MẠNG 
-
-CREATE TABLE IF NOT EXISTS Node (
-    NodeID VARCHAR(50) PRIMARY KEY,
-
-    -- Tọa độ 3D
-    x DOUBLE PRECISION NOT NULL,
-    y DOUBLE PRECISION NOT NULL,
-    z DOUBLE PRECISION NOT NULL,
-
-    -- Nút là lối thoát hiểm (đích của chức năng thoát hiểm)
-    Is_Emergency_Exit BOOLEAN NOT NULL DEFAULT false
+CREATE TABLE public.udm_complex (
+  complexid character varying NOT NULL,
+  complex_name character varying NOT NULL,
+  solid_list jsonb NOT NULL DEFAULT '[]'::jsonb,
+  description text,
+  CONSTRAINT udm_complex_pkey PRIMARY KEY (complexid)
 );
-
-CREATE TABLE IF NOT EXISTS Arc (
-    ArcID VARCHAR(50) PRIMARY KEY,
-
-    -- Nút đầu và nút cuối
-    From_Node VARCHAR(50) NOT NULL
-        REFERENCES Node(NodeID)
-        ON DELETE RESTRICT,
-
-    To_Node VARCHAR(50) NOT NULL
-        REFERENCES Node(NodeID)
-        ON DELETE RESTRICT,
-
-    Left_Poly VARCHAR(50)
-        REFERENCES UDM_Solid(SolidID)
-        ON DELETE SET NULL,
-
-    Right_Poly VARCHAR(50)
-        REFERENCES UDM_Solid(SolidID)
-        ON DELETE SET NULL,
-
-    -- Chi phí di chuyển hai chiều
-    Cost DOUBLE PRECISION NOT NULL,
-    Reverse_Cost DOUBLE PRECISION NOT NULL,
-
-    -- Khóa cung cố định (công trình/bảo trì). Khói/lửa theo kịch bản cháy
-    -- được mô phỏng bằng Voxel_State, không dùng cột này.
-    Is_Blocked BOOLEAN NOT NULL DEFAULT false,
-
-    -- Kiểm tra tính hợp lệ
-    CONSTRAINT chk_arc_different_nodes
-        CHECK (From_Node <> To_Node),
-
-    CONSTRAINT chk_arc_cost
-        CHECK (Cost >= 0 AND Reverse_Cost >= 0),
-
-    -- Toàn bộ tuyến đường cho phép đi hai chiều
-    CONSTRAINT chk_bidirectional
-        CHECK (Cost = Reverse_Cost)
+CREATE TABLE public.node (
+  nodeid character varying NOT NULL,
+  x double precision NOT NULL,
+  y double precision NOT NULL,
+  z double precision NOT NULL,
+  is_emergency_exit boolean NOT NULL DEFAULT false,
+  CONSTRAINT node_pkey PRIMARY KEY (nodeid)
 );
-
--- INDEX: Hỗ trợ truy vấn mạng
-
-CREATE INDEX IF NOT EXISTS idx_arc_from_node
-    ON Arc(From_Node);
-
-CREATE INDEX IF NOT EXISTS idx_arc_to_node
-    ON Arc(To_Node);
-
-CREATE INDEX IF NOT EXISTS idx_arc_left_poly
-    ON Arc(Left_Poly);
-
-CREATE INDEX IF NOT EXISTS idx_arc_right_poly
-    ON Arc(Right_Poly);
+CREATE TABLE public.arc (
+  arcid character varying NOT NULL,
+  from_node character varying NOT NULL,
+  to_node character varying NOT NULL,
+  cost double precision NOT NULL CHECK (cost >= 0::double precision),
+  is_blocked boolean NOT NULL DEFAULT false,
+  CONSTRAINT arc_pkey PRIMARY KEY (arcid),
+  CONSTRAINT arc_from_node_fkey FOREIGN KEY (from_node) REFERENCES public.node(nodeid),
+  CONSTRAINT arc_to_node_fkey FOREIGN KEY (to_node) REFERENCES public.node(nodeid)
+);
+CREATE TABLE public.node_solid (
+  nodeid character varying NOT NULL,
+  solidid character varying NOT NULL,
+  CONSTRAINT node_solid_pkey PRIMARY KEY (nodeid, solidid),
+  CONSTRAINT node_solid_nodeid_fkey FOREIGN KEY (nodeid) REFERENCES public.node(nodeid),
+  CONSTRAINT node_solid_solidid_fkey FOREIGN KEY (solidid) REFERENCES public.udm_solid(solidid)
+);
+CREATE TABLE public.voxel_grid_config (
+  configid character varying NOT NULL DEFAULT 'MAIN_BUILDING'::character varying,
+  x_min double precision NOT NULL DEFAULT 0,
+  y_min double precision NOT NULL DEFAULT 0,
+  z_min double precision NOT NULL DEFAULT 0,
+  x_max double precision NOT NULL,
+  y_max double precision NOT NULL,
+  z_max double precision NOT NULL,
+  dx double precision NOT NULL DEFAULT 0.5,
+  dy double precision NOT NULL DEFAULT 0.5,
+  dz double precision NOT NULL DEFAULT 0.5,
+  smoke_penalty double precision NOT NULL DEFAULT 0.3,
+  smoke_block double precision NOT NULL DEFAULT 0.6,
+  temp_penalty double precision NOT NULL DEFAULT 60,
+  temp_block double precision NOT NULL DEFAULT 100,
+  penalty_factor double precision NOT NULL DEFAULT 3.0,
+  CONSTRAINT voxel_grid_config_pkey PRIMARY KEY (configid)
+);
+CREATE TABLE public.fire_scenarios (
+  scenarioid character varying NOT NULL,
+  scenarioname character varying NOT NULL,
+  description text,
+  CONSTRAINT fire_scenarios_pkey PRIMARY KEY (scenarioid)
+);
+CREATE TABLE public.fire_source (
+  sourceid integer NOT NULL DEFAULT nextval('fire_source_sourceid_seq'::regclass),
+  scenarioid character varying NOT NULL,
+  center_x double precision NOT NULL,
+  center_y double precision NOT NULL,
+  z_low double precision NOT NULL,
+  z_high double precision NOT NULL,
+  max_radius double precision NOT NULL DEFAULT 4.0,
+  spread_speed double precision NOT NULL DEFAULT 0.5,
+  peak_temp double precision NOT NULL DEFAULT 200,
+  CONSTRAINT fire_source_pkey PRIMARY KEY (sourceid),
+  CONSTRAINT fire_source_scenarioid_fkey FOREIGN KEY (scenarioid) REFERENCES public.fire_scenarios(scenarioid)
+);
+CREATE TABLE public.voxel_state (
+  scenarioid character varying NOT NULL,
+  time_step integer NOT NULL,
+  i_idx integer NOT NULL,
+  j_idx integer NOT NULL,
+  k_idx integer NOT NULL,
+  smoke_density double precision NOT NULL,
+  temperature double precision NOT NULL,
+  CONSTRAINT voxel_state_pkey PRIMARY KEY (scenarioid, time_step, i_idx, j_idx, k_idx),
+  CONSTRAINT voxel_state_scenarioid_fkey FOREIGN KEY (scenarioid) REFERENCES public.fire_scenarios(scenarioid)
+);
+CREATE TABLE public.infor_solid (
+  solidid character varying NOT NULL,
+  room_name character varying NOT NULL,
+  floor_level integer NOT NULL,
+  room_type character varying NOT NULL,
+  description text,
+  CONSTRAINT infor_solid_pkey PRIMARY KEY (solidid),
+  CONSTRAINT fk_solid FOREIGN KEY (solidid) REFERENCES public.udm_solid(solidid)
+);
+CREATE TABLE public.udm_door (
+  doorid character varying NOT NULL,
+  solidid character varying NOT NULL,
+  nodeid character varying,
+  x double precision NOT NULL,
+  y double precision NOT NULL,
+  z double precision NOT NULL,
+  angle double precision NOT NULL DEFAULT 0,
+  width double precision NOT NULL DEFAULT 0.9,
+  height double precision NOT NULL DEFAULT 2.1,
+  CONSTRAINT udm_door_pkey PRIMARY KEY (doorid),
+  CONSTRAINT udm_door_solidid_fkey FOREIGN KEY (solidid) REFERENCES public.udm_solid(solidid),
+  CONSTRAINT udm_door_nodeid_fkey FOREIGN KEY (nodeid) REFERENCES public.node(nodeid)
+);
+CREATE TABLE public.udm_stair (
+  stairid character varying NOT NULL,
+  from_solidid character varying NOT NULL,
+  to_solidid character varying NOT NULL,
+  arcid character varying,
+  step_count integer NOT NULL DEFAULT 12 CHECK (step_count >= 2 AND step_count <= 40),
+  direction character varying NOT NULL DEFAULT 'y-'::character varying CHECK (direction::text = ANY (ARRAY['x+'::character varying, 'x-'::character varying, 'y+'::character varying, 'y-'::character varying]::text[])),
+  CONSTRAINT udm_stair_pkey PRIMARY KEY (stairid),
+  CONSTRAINT udm_stair_from_solidid_fkey FOREIGN KEY (from_solidid) REFERENCES public.udm_solid(solidid),
+  CONSTRAINT udm_stair_to_solidid_fkey FOREIGN KEY (to_solidid) REFERENCES public.udm_solid(solidid),
+  CONSTRAINT udm_stair_arcid_fkey FOREIGN KEY (arcid) REFERENCES public.arc(arcid)
+);
