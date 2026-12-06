@@ -3,7 +3,7 @@ import { getResourceRows } from "@/lib/repositories/resource.repository";
 
 const defaultPage = 1;
 const defaultLimit = 50;
-const maxLimit = 100;
+const maxLimit = 1000;
 
 function parsePositiveInteger(value: string | null, fallback: number) {
   if (value === null) {
@@ -69,11 +69,19 @@ export async function GET(
         ...result.pagination,
         totalPages: Math.ceil(result.pagination.total / limitResult.value),
       },
+    }, {
+      headers: {
+        "Cache-Control": resource === "infor_solid" ? "private, no-store" : "private, max-age=60",
+      },
     });
   } catch (error) {
     console.error(`Failed to load API resource "${resource}":`, error);
     return Response.json(
-      { error: "Không thể tải dữ liệu từ cơ sở dữ liệu." },
+      {
+        error: process.env.NODE_ENV === "development" && error instanceof Error
+          ? error.message
+          : "Kh\u00F4ng th\u1EC3 t\u1EA3i d\u1EEF li\u1EC7u t\u1EEB c\u01A1 s\u1EDF d\u1EEF li\u1EC7u.",
+      },
       { status: 500 },
     );
   }

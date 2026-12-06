@@ -10,6 +10,7 @@ const resourceIds = {
   vertices: ["vertexid"],
   edges: ["edgeid"],
   solids: ["solidid"],
+  infor_solid: ["solidid"],
   faces: ["faceid"],
   complexes: ["complexid"],
   nodes: ["nodeid"],

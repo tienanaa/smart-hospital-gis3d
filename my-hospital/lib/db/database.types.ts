@@ -37,6 +37,13 @@ export type Database = {
         metadata: Json | null;
         floor_level: number;
       }>;
+      infor_solid: Table<{
+        solidid: string;
+        room_name: string;
+        floor_level: number;
+        room_type: string;
+        description: string | null;
+      }>;
       udm_face: Table<{
         faceid: string;
         solidid: string;

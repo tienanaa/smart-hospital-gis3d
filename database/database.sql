@@ -88,6 +88,25 @@ CREATE TABLE IF NOT EXISTS Arc (
     CONSTRAINT chk_bidirectional
         CHECK (Cost = Reverse_Cost)
 );
+create table if not exists public.infor_solid (
+  solidid character varying(50) not null,
+  room_name character varying(255) not null,
+  floor_level integer not null,
+  room_type character varying(100) not null,
+  description text null,
+  constraint infor_solid_pkey primary key (solidid),
+  constraint fk_solid foreign KEY (solidid) references udm_solid (solidid) on delete CASCADE
+);
+-- Tạo thông tin cơ bản cho phòng chưa có bản ghi; giữ nguyên dữ liệu đã nhập thủ công.
+INSERT INTO public.infor_solid (solidid, room_name, floor_level, room_type, description)
+SELECT
+  solid.solidid,
+  COALESCE(NULLIF(BTRIM(solid.metadata ->> 'name'), ''), solid.solidid),
+  solid.floor_level,
+  COALESCE(NULLIF(BTRIM(solid.spacetype), ''), 'Unknown'),
+  NULL
+FROM public.udm_solid AS solid
+ON CONFLICT (solidid) DO NOTHING;
 
 -- INDEX: Hỗ trợ truy vấn mạng
 

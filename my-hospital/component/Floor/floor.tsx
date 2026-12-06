@@ -5,7 +5,7 @@ import { getRoomAuthors } from "@/lib/dijkstra";
 import type { DbVoxelState, RoomOption } from "@/lib/dijkstra";
 import { loadFireOverview, loadFireVoxels, type FireOverview } from "./fire";
 import { drawFire } from "./fireLayer";
-import { loadGeometry } from "./loadGeometry";
+import { invalidateGeometryCache, loadGeometry } from "./loadGeometry";
 import { buildFloorModel } from "./roomGeometry";
 import { RoomPopup } from "./RoomPopup";
 import { roomName } from "./RoomDetails";
@@ -14,7 +14,7 @@ import { drawRoute } from "./routeLayer";
 import {
   findExitRoute,
   findRoomRoute,
-  loadRoutingGraph,
+  buildRoutingGraph,
   type FireContext,
   type RoomLabel,
   type RouteMode,
@@ -49,7 +49,6 @@ export default function Floor() {
   // Tìm đường
   const [graph, setGraph] = useState<RoutingGraph | null>(null);
   const [graphError, setGraphError] = useState<string | null>(null);
-  const [graphAttempt, setGraphAttempt] = useState(0);
   const [routeOpen, setRouteOpen] = useState(false);
   const [routeMode, setRouteMode] = useState<RouteMode>("room");
   const [routeStart, setRouteStart] = useState<string | null>(null);
@@ -91,35 +90,43 @@ export default function Floor() {
     setRoomId(id);
   }, [setRouteEndpoint]);
 
-  const closePopup = useCallback(() => {
+  const closeRoomPopup = useCallback(() => {
     setListOpen(false);
     setRoomId(null);
-    setRouteOpen(false);
-    setPickTarget(null);
     listButtonRef.current?.focus();
   }, []);
+
+  const closeRoutePopup = useCallback(() => {
+    setRouteOpen(false);
+    setPickTarget(null);
+  }, []);
+
+  const closeActivePopup = useCallback(() => {
+    if (routeOpen) closeRoutePopup();
+    else closeRoomPopup();
+  }, [routeOpen, closeRoomPopup, closeRoutePopup]);
 
   useFloorScene(hostRef, model, selectRoom, setSceneError);
 
   useEffect(() => {
     let active = true;
     loadGeometry().then((data) => {
-      if (active) setModel(buildFloorModel(data));
+      if (!active) return;
+      setModel(buildFloorModel(data));
+      const networkError = data.nodeDataWarnings?.length ? data.nodeDataWarnings.join(" ") : null;
+      setGraph(networkError ? null : buildRoutingGraph(data.nodes, data.arcs, data.nodeSolids));
+      setGraphError(networkError);
+      setLoadError(null);
     }).catch((error: unknown) => {
-      if (active) setLoadError(error instanceof Error ? error.message : "Không thể tải dữ liệu bệnh viện.");
+      if (active) {
+        const message = error instanceof Error ? error.message : "Unable to load hospital data.";
+        setLoadError(message);
+        setGraphError(message);
+      }
     });
     return () => { active = false; };
   }, [attempt]);
 
-  useEffect(() => {
-    let active = true;
-    loadRoutingGraph().then((data) => {
-      if (active) setGraph(data);
-    }).catch((error: unknown) => {
-      if (active) setGraphError(error instanceof Error ? error.message : "Không tải được mạng lưới đường đi.");
-    });
-    return () => { active = false; };
-  }, [graphAttempt]);
 
   useEffect(() => {
     let active = true;
@@ -269,11 +276,11 @@ export default function Floor() {
   useEffect(() => {
     if (!popupOpen) return;
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closePopup();
+      if (event.key === "Escape") closeActivePopup();
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [popupOpen, closePopup]);
+  }, [popupOpen, closeActivePopup]);
 
   return (
     <section aria-label="Mô hình không gian bệnh viện" className="relative h-full overflow-hidden">
@@ -283,7 +290,7 @@ export default function Floor() {
          <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl bg-slate-950/90 p-2 w-fit ring-1 ring-white/20 shadow-xl">
           <button type="button" disabled={!model}
             aria-expanded={routeOpen && routeMode === "exit"}
-            onClick={() => routeOpen && routeMode === "exit" ? closePopup() : openRoute("exit")}
+            onClick={() => routeOpen && routeMode === "exit" ? closeRoutePopup() : openRoute("exit")}
             className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">
             Thoát hiểm
           </button>
@@ -352,7 +359,10 @@ export default function Floor() {
           <div role="alert" className="pointer-events-auto w-fit rounded-xl bg-red-50 p-3 text-sm text-red-800">
             <p>{loadError}</p>
             <button type="button" className="mt-2 rounded-lg bg-red-800 px-3 py-2 text-white" onClick={() => {
+              invalidateGeometryCache();
+              setGraph(null);
               setLoadError(null);
+              setGraphError(null);
               setAttempt((value) => value + 1);
             }}>Thử lại</button>
           </div>
@@ -362,14 +372,14 @@ export default function Floor() {
               ? "Chưa có dữ liệu hình học cho chế độ xem này." : "Chưa có phòng trong cơ sở dữ liệu.")}
           </p>
         )}
-        {model?.lod4Warnings.length ? (
+        {/* {model?.lod4Warnings.length ? (
           <details role="status" className="pointer-events-auto max-h-36 w-fit max-w-[min(32rem,90vw)] overflow-auto rounded-lg bg-amber-950/90 px-3 py-2 text-xs text-amber-100">
             <summary className="cursor-pointer font-semibold">Chi tiết LOD 4 có vị trí bị bỏ qua ({model.lod4Warnings.length})</summary>
             <ul className="mt-2 list-disc space-y-1 pl-4">
               {model.lod4Warnings.map((warning) => <li key={warning}>{warning}</li>)}
             </ul>
           </details>
-        ) : null}
+        ) : null} */}
 
         <div className="pointer-events-none absolute right-3 top-[5px] z-20 flex max-h-[calc(100%-1rem)] max-w-[calc(100%-1.5rem)] flex-col items-end gap-2 overflow-visible sm:right-4">
           {!routeOpen && (
@@ -383,16 +393,8 @@ export default function Floor() {
             </button>
           )}
 
-          <div className="pointer-events-none flex min-h-0 max-w-full flex-row items-start gap-2 overflow-x-auto overflow-y-auto">
-
-          {(shownRoom || showList) && (
-            <div className="pointer-events-auto">
-            <RoomPopup room={shownRoom} rooms={visibleRooms} onSelect={selectRoom} onClose={closePopup}
-              onRouteFrom={shownRoom && routable(shownRoom.solid.solidid) ? (id) => openRoute("room", "start", id) : undefined}
-              onRouteTo={shownRoom && routable(shownRoom.solid.solidid) ? (id) => openRoute("room", "end", id) : undefined} />
-            </div>
-          )}
-           {routeOpen && (
+          <div className="pointer-events-none  flex min-h-0 max-w-full flex-col items-start gap-2 overflow-x-auto overflow-y-auto">
+          {routeOpen && (
             <div className="pointer-events-auto">
             <RoutePopup
               mode={routeMode}
@@ -413,17 +415,27 @@ export default function Floor() {
               status={graph ? "ready" : graphError ? "error" : "loading"}
               error={graphError}
               onRetry={() => {
+                invalidateGeometryCache();
+                setGraph(null);
                 setGraphError(null);
-                setGraphAttempt((value) => value + 1);
+                setAttempt((value) => value + 1);
               }}
               onFind={findRoute}
               route={route}
               onClear={() => setRouteQuery(null)}
-              onClose={closePopup}
+              onClose={closeRoutePopup}
               onStepSelect={(stepLevel) => selectFloor(stepLevel)}
             />
             </div>
           )}
+          {((shownRoom || showList)&&!routeOpen) && (
+            <div className="pointer-events-auto">
+            <RoomPopup room={shownRoom} rooms={visibleRooms} onSelect={selectRoom} onClose={closeRoomPopup}
+              onRouteFrom={shownRoom && routable(shownRoom.solid.solidid) ? (id) => openRoute("room", "start", id) : undefined}
+              onRouteTo={shownRoom && routable(shownRoom.solid.solidid) ? (id) => openRoute("room", "end", id) : undefined} />
+            </div>
+          )}
+
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-end gap-2">

@@ -108,20 +108,6 @@ function getFaceVertices(
     : null;
 }
 
-function getFallbackVertices(
-  solid: Solid,
-  vertices: Vertex[],
-): Vertex[] | null {
-  const prefix = `v_${solid.solidid.replace(/^s_/, "")}_`;
-  const polygon = vertices
-    .filter((vertex) => vertex.vertexid.startsWith(prefix))
-    .sort((a, b) =>
-      a.vertexid.localeCompare(b.vertexid, undefined, { numeric: true }),
-    );
-
-  return polygon.length >= 3 ? polygon : null;
-}
-
 function makeRoomGeometry(polygon: Vertex[]): THREE.ExtrudeGeometry {
   const shape = new THREE.Shape();
   shape.moveTo(polygon[0].x, polygon[0].y);
@@ -143,6 +129,7 @@ export function buildFloorModel(data: GeometryData): FloorModel {
   );
   const edgesById = new Map(data.edges.map((edge) => [edge.edgeid, edge]));
   const facesById = new Map(data.faces.map((face) => [face.faceid, face]));
+  const infoBySolidId = new Map(data.inforSolids.map((info) => [info.solidid, info]));
   const floorFacesBySolid = new Map<string, Face[]>();
   for (const face of data.faces) {
     if (face.surfacetype.toLowerCase() !== "floor") continue;
@@ -153,6 +140,8 @@ export function buildFloorModel(data: GeometryData): FloorModel {
   const groups = new Map<number, THREE.Group>();
   const lod4Layer = new THREE.Group();
   lod4Layer.name = "lod-4-details";
+  const networkLayer = new THREE.Group();
+  networkLayer.name = "network-nodes-and-arcs";
   const rooms: Room[] = [];
   const roomFootprints: Lod4Footprint[] = [];
   let skippedCount = 0;
@@ -164,8 +153,7 @@ export function buildFloorModel(data: GeometryData): FloorModel {
     const polygon =
       [...new Set([...(floorFacesBySolid.get(solid.solidid) ?? []), ...faces])]
         .map((face) => getFaceVertices(face, edgesById, verticesById))
-        .find((points) => points !== null) ??
-      getFallbackVertices(solid, data.vertices);
+        .find((points) => points !== null) ?? null;
 
     const level = Number.isFinite(solid.floor_level)
       ? solid.floor_level
@@ -173,7 +161,7 @@ export function buildFloorModel(data: GeometryData): FloorModel {
           polygon.length /
           4) + 1 : null;
     if (!polygon || level === null) {
-      rooms.push({ solid, level, mesh: null });
+      rooms.push({ solid, info: infoBySolidId.get(solid.solidid) ?? null, level, mesh: null });
       skippedCount += 1;
       continue;
     }
@@ -187,6 +175,7 @@ export function buildFloorModel(data: GeometryData): FloorModel {
     const geometry = makeRoomGeometry(polygon);
     const baseZ = polygon.reduce((sum, vertex) => sum + vertex.z, 0) /
       polygon.length;
+    const info = infoBySolidId.get(solid.solidid) ?? null;
     const metadataRoomName = solid.metadata && typeof solid.metadata === "object" && !Array.isArray(solid.metadata) &&
       typeof solid.metadata.name === "string" ? solid.metadata.name : "";
     roomFootprints.push({ solidId: solid.solidid, name: metadataRoomName, spaceType: solid.spacetype, level, polygon, baseZ });
@@ -209,7 +198,7 @@ export function buildFloorModel(data: GeometryData): FloorModel {
     geometry.computeBoundingBox();
     const box = geometry.boundingBox!;
     const label = makeRoomLabel(
-      roomName({ solid, level, mesh: room }),
+      roomName({ solid, info, level, mesh: room }),
       new THREE.Vector2((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2),
       Math.max(box.max.x - box.min.x, box.max.y - box.min.y),
       roomHeight,
@@ -217,7 +206,7 @@ export function buildFloorModel(data: GeometryData): FloorModel {
     if (label) room.add(label);
 
     group.add(room);
-    rooms.push({ solid, level, mesh: room });
+    rooms.push({ solid, info, level, mesh: room });
   }
 
   for (const group of groups.values()) {
@@ -225,6 +214,8 @@ export function buildFloorModel(data: GeometryData): FloorModel {
   }
 
   const lod4Layout = computeLod4Layout(roomFootprints, data.nodes, data.nodeSolids, data.arcs, data.nodeDataWarnings);
+  // Tạm tắt hiển thị node/arc mạng trên mô hình; dữ liệu vẫn dùng cho tìm đường.
+  // addNetworkLayer(networkLayer, data.nodes, data.arcs, roomFootprints);
   if (lod4Layout.doors.length || lod4Layout.benches.length) {
     const lod4Assets = createLod4Assets();
     for (const door of lod4Layout.doors) addDoorMesh(lod4Layer, door, lod4Assets);
@@ -239,10 +230,61 @@ export function buildFloorModel(data: GeometryData): FloorModel {
     skippedCount,
     routeLayer: Object.assign(new THREE.Group(), { name: "route" }),
     fireLayer: Object.assign(new THREE.Group(), { name: "fire" }),
+    networkLayer,
     lod4Layer,
     lod4Warnings: lod4Layout.warnings,
   };
 }
+
+/* Tạm lưu phần dựng hình node/arc để có thể bật lại khi cần.
+function addNetworkLayer(layer: THREE.Group, nodes: GeometryData["nodes"], arcs: GeometryData["arcs"], rooms: Lod4Footprint[]) {
+  if (!nodes.length) return;
+  const levelForZ = (z: number) => rooms.length ? rooms.reduce((best, room) =>
+    Math.abs(room.baseZ - z) < Math.abs(best.baseZ - z) ? room : best, rooms[0]!) : null;
+  const nodeById = new Map(nodes.map((node) => [node.nodeid, node]));
+  const floorLevels = [...new Set(rooms.map((room) => room.level))].sort((a, b) => a - b);
+  const minZ = rooms.length ? Math.min(...rooms.map((room) => room.baseZ)) : Math.min(...nodes.map((node) => node.z));
+  const maxZ = rooms.length ? Math.max(...rooms.map((room) => room.baseZ)) + roomHeight : Math.max(...nodes.map((node) => node.z));
+  const nodeRadius = Math.max(0.08, Math.min(0.22, (maxZ - minZ) / Math.max(floorLevels.length, 1) * 0.035));
+
+  for (const arc of arcs) {
+    const start = nodeById.get(arc.from_node);
+    const end = nodeById.get(arc.to_node);
+    if (!start || !end) continue;
+    const geometry = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(start.x, start.y, start.z),
+      new THREE.Vector3(end.x, end.y, end.z),
+    ]);
+    const material = new THREE.LineBasicMaterial({
+      color: arc.is_blocked ? 0xff3b30 : 0x00e5ff,
+      transparent: true,
+      opacity: arc.is_blocked ? 0.95 : 0.72,
+      depthTest: false,
+    });
+    const line = new THREE.Line(geometry, material);
+    line.name = `network-arc-${arc.arcid}`;
+    const closestRoom = levelForZ((start.z + end.z) / 2);
+    line.userData.levels = closestRoom ? [closestRoom.level] : undefined;
+    line.renderOrder = 20;
+    layer.add(line);
+  }
+
+  const materials = {
+    normal: new THREE.MeshBasicMaterial({ color: 0xffea00, depthTest: false }),
+    exit: new THREE.MeshBasicMaterial({ color: 0xff4dff, depthTest: false }),
+  };
+  const geometry = new THREE.SphereGeometry(nodeRadius, 10, 8);
+  for (const node of nodes) {
+    const marker = new THREE.Mesh(geometry, node.is_emergency_exit ? materials.exit : materials.normal);
+    marker.position.set(node.x, node.y, node.z);
+    marker.name = `network-node-${node.nodeid}`;
+    const closestRoom = levelForZ(node.z);
+    marker.userData.levels = closestRoom ? [closestRoom.level] : undefined;
+    marker.renderOrder = 21;
+    layer.add(marker);
+  }
+}
+*/
 
 type Lod4Assets = {
   unitBox: THREE.BoxGeometry;

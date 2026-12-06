@@ -169,8 +169,14 @@ export function RoutePopup({
   const minutes = route?.ok ? Math.max(1, Math.round(unitsToMeters(route.distance) / 1.2 / 60)) : 0;
 
   return (
-    <section id="room-popup" role="dialog" aria-labelledby="route-popup-title"
-      className="pointer-events-auto flex max-h-[min(100%,65dvh)] min-h-0 w-full flex-col overflow-hidden rounded-2xl border  border-slate-200 bg-white shadow-2xl sm:max-h-full sm:w-[24rem]">
+    <section id="route-popup" role="dialog" aria-labelledby="route-popup-title"
+      onPointerDown={(event) => event.stopPropagation()}
+      onPointerMove={(event) => event.stopPropagation()}
+      onPointerUp={(event) => event.stopPropagation()}
+      onWheel={(event) => event.stopPropagation()}
+      onTouchStart={(event) => event.stopPropagation()}
+      onTouchMove={(event) => event.stopPropagation()}
+      className="pointer-events-auto flex h-fit max-h-[min(95dvh,calc(100dvh-2rem))] min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:w-[24rem]">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-2">
         <h2 id="route-popup-title" className="font-semibold text-slate-900">
           {exitMode ? "Thoát hiểm" : "Tìm đường"}
@@ -181,7 +187,7 @@ export function RoutePopup({
         </button>
       </header>
 
-      <div className="min-h-0 overflow-y-auto overscroll-contain">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <form className="space-y-2 p-4" onSubmit={(event) => { event.preventDefault(); if (canFind) onFind(); }}>
           <div role="group" aria-label="Loại tìm đường" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
             {([["room", "Đến phòng"], ["exit", "Lối thoát hiểm gần nhất"]] as const).map(([value, label]) => (

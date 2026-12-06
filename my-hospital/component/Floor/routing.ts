@@ -9,7 +9,6 @@ import {
   type DbVoxelState,
   type PathResult,
 } from "@/lib/dijkstra";
-import { fetchResource } from "./loadGeometry";
 
 /** Đồ thị mạng lưới đường đi (node + arc) và liên kết node ↔ phòng. */
 export type RoutingGraph = {
@@ -79,15 +78,6 @@ export type RouteResult =
 
 const floorHeight = 4;
 const verticalThreshold = 0.5;
-
-export async function loadRoutingGraph(): Promise<RoutingGraph> {
-  const [nodes, arcs, nodeSolids] = await Promise.all([
-    fetchResource<DbNode>("nodes"),
-    fetchResource<DbArc>("arcs"),
-    fetchResource<DbNodeSolid>("node_solid"),
-  ]);
-  return buildRoutingGraph(nodes, arcs, nodeSolids);
-}
 
 /** Dựng đồ thị tìm đường từ dữ liệu thô của bảng node, arc, node_solid. */
 export function buildRoutingGraph(nodes: DbNode[], arcs: DbArc[], nodeSolids: DbNodeSolid[]): RoutingGraph {

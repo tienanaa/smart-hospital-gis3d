@@ -18,9 +18,6 @@ export function updateFloorScene(
   for (const floor of model.floors) {
     floor.group.visible = level === null || floor.level === level;
   }
-  for (const seats of model.lod4Layer.children) {
-    seats.visible = level === null || seats.userData.level === level;
-  }
   for (const room of model.rooms) {
     const id = room.solid.solidid;
     const emissive = id === marks.start ? 0x1d6b35
@@ -35,6 +32,7 @@ export function updateFloorScene(
   }
   filterLayerByLevel(model.routeLayer, level);
   filterLayerByLevel(model.fireLayer, level);
+  // filterLayerByLevel(model.networkLayer, level); // Tạm tắt lớp vẽ node/arc mạng.
 }
 
 function disposeObject(object: THREE.Object3D) {
@@ -87,8 +85,6 @@ export function useFloorScene(
     const center = bounds.getCenter(new THREE.Vector3());
     const size = bounds.getSize(new THREE.Vector3());
     const maxDimension = Math.max(size.x, size.y, size.z, 10);
-    const lod4Distance = Math.max(18, maxDimension * 0.3);
-
     const gridSize = Math.max(size.x, size.y, 30) * 2.25;
    const cellSize = 2; // <-- Đổi số này (ví dụ từ 1 lên 2, 3, 5...) để ô lưới to hơn
     const divisions = Math.max(10, Math.min(200, Math.round(gridSize / cellSize)));
@@ -103,8 +99,7 @@ export function useFloorScene(
     scene.add(grid);
     scene.add(model.routeLayer);
     scene.add(model.fireLayer);
-    scene.add(model.lod4Layer);
-    model.lod4Layer.visible = false;
+    // scene.add(model.networkLayer); // Tạm tắt lớp vẽ node/arc mạng.
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.7));
     const keyLight = new THREE.DirectionalLight(0xffffff, 0.8);
@@ -133,9 +128,10 @@ export function useFloorScene(
       disposeObject(grid);
       disposeObject(model.routeLayer);
       disposeObject(model.fireLayer);
+      disposeObject(model.networkLayer);
       scene.remove(model.routeLayer);
       scene.remove(model.fireLayer);
-      scene.remove(model.lod4Layer);
+      scene.remove(model.networkLayer);
       disposeObject(model.lod4Layer);
       for (const floor of sceneFloors) {
         disposeObject(floor.group);
@@ -191,8 +187,6 @@ export function useFloorScene(
     const animate = () => {
       animationFrame = window.requestAnimationFrame(animate);
       controls?.update();
-      // LOD 4 bật các chi tiết ghế khi camera vào gần khu vực hành lang.
-      model.lod4Layer.visible = (controls?.getDistance() ?? Infinity) <= lod4Distance;
       renderer?.render(scene, camera);
     };
     animate();

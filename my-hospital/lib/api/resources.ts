@@ -6,6 +6,7 @@ export const resources = {
   vertices: "udm_vertex",
   edges: "udm_edge",
   solids: "udm_solid",
+  infor_solid: "infor_solid",
   faces: "udm_face",
   complexes: "udm_complex",
   nodes: "node",
