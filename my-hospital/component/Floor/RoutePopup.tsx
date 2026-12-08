@@ -176,7 +176,7 @@ export function RoutePopup({
       onWheel={(event) => event.stopPropagation()}
       onTouchStart={(event) => event.stopPropagation()}
       onTouchMove={(event) => event.stopPropagation()}
-      className="pointer-events-auto flex h-fit max-h-[min(95dvh,calc(100dvh-2rem))] min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:w-[24rem]">
+      className="pointer-events-auto flex h-fit max-h-[min(95dvh,calc(100dvh-4rem))] min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:w-[24rem]">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-2">
         <h2 id="route-popup-title" className="font-semibold text-slate-900">
           {exitMode ? "Thoát hiểm" : "Tìm đường"}

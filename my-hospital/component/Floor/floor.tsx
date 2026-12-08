@@ -24,6 +24,7 @@ import {
 } from "./routing";
 import { updateFloorScene, useFloorScene } from "./useFloorScene";
 import type { FloorModel } from "./types";
+import HelpContact from "../HelpContact";
 
 type RouteQuery = { mode: RouteMode; start: string; end: string | null };
 type FireData = { scenarioId: string; timeStep: number; voxels: DbVoxelState[] };
@@ -304,6 +305,7 @@ export default function Floor() {
 
   return (
     <section aria-label="Mô hình không gian bệnh viện" className="relative h-full overflow-hidden">
+       
       <div ref={hostRef} className={hasGeometry ? "absolute inset-0" : "absolute inset-0 invisible"} aria-label="Mô hình bệnh viện 3D" />
 
       <div className="pointer-events-none absolute inset-0 flex flex-col gap-3 p-3 sm:p-4">

@@ -20,7 +20,7 @@ export function RoomPopup({ room, rooms, onSelect, onClose, onRouteFrom, onRoute
 
   return (
     <section id="room-popup" role="dialog" aria-labelledby="room-popup-title"
-      className="pointer-events-auto flex max-h-[min(100%,55dvh)] min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-full sm:w-[22rem]">
+      className="pointer-events-auto flex max-h-[min(95dvh,calc(100dvh-8rem))] min-h-0 w-full flex-col overflow-hidden rounded-2xl border flex-1 border-slate-200 bg-white shadow-2xl  sm:w-[22rem]">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-2">
         <h2 id="room-popup-title" className="font-semibold text-slate-900">{title}</h2>
         <button ref={closeRef} type="button" onClick={onClose} aria-label="Đóng popup"
