@@ -6,6 +6,9 @@ import { attachRoomPicking } from "./roomPicking";
 import { filterLayerByLevel } from "./routeLayer";
 import type { FloorModel } from "./types";
 
+const lod4MinimumDistance = 12;
+const lod4DistanceRatio = 0.15;
+
 export type RouteMarks = { start: string | null; end: string | null };
 
 export function updateFloorScene(
@@ -83,6 +86,8 @@ export function useFloorScene(
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1a1a1a);
+    let updateLod4Visibility: (() => void) | null = null;
+    const lod4Layer = model.lod4Layer;
 
     const bounds = new THREE.Box3();
     const sceneFloors = model.floors;
@@ -109,8 +114,7 @@ export function useFloorScene(
     scene.add(grid);
     scene.add(model.routeLayer);
     scene.add(model.fireLayer);
-    scene.add(model.lod4Layer);
-    model.lod4Layer.visible = true;
+    scene.add(lod4Layer);
     const exteriorLayer = buildExteriorLayer(model.rooms);
     model.exteriorLayer = exteriorLayer;
     scene.add(exteriorLayer);
@@ -138,14 +142,17 @@ export function useFloorScene(
     let animationFrame = 0;
     let errorTimeout = 0;
     const cleanupScene = () => {
+      if (updateLod4Visibility) {
+        controls?.removeEventListener("change", updateLod4Visibility);
+      }
       controls?.dispose();
       disposeObject(grid);
       disposeObject(model.routeLayer);
       disposeObject(model.fireLayer);
       scene.remove(model.routeLayer);
       scene.remove(model.fireLayer);
-      scene.remove(model.lod4Layer);
-      disposeObject(model.lod4Layer);
+      scene.remove(lod4Layer);
+      disposeObject(lod4Layer);
       if (model.exteriorLayer) {
         scene.remove(model.exteriorLayer);
         disposeObject(model.exteriorLayer);
@@ -176,16 +183,23 @@ export function useFloorScene(
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     host.appendChild(renderer.domElement);
 
-    controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.copy(center);
-    controls.enableRotate = true; // Không cho xoay góc camera
-    controls.enablePan = true;     // Cho phép kéo di chuyển ngang / dọc (không đổi góc nhìn)
-    controls.enableZoom = true;    // Cho phép phóng to / thu nhỏ
-    controls.minDistance = 5;      // Khoảng cách zoom gần nhất
-    controls.maxDistance = 120;    // Khoảng cách zoom xa nhất
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
-    controls.update();
+    const activeControls = new OrbitControls(camera, renderer.domElement);
+    controls = activeControls;
+    activeControls.target.copy(center);
+    activeControls.enableRotate = true; // Không cho xoay góc camera
+    activeControls.enablePan = true;     // Cho phép kéo di chuyển ngang / dọc (không đổi góc nhìn)
+    activeControls.enableZoom = true;    // Cho phép phóng to / thu nhỏ
+    activeControls.minDistance = 5;      // Khoảng cách zoom gần nhất
+    activeControls.maxDistance = 120;    // Khoảng cách zoom xa nhất
+    activeControls.enableDamping = true;
+    activeControls.dampingFactor = 0.06;
+    const lod4VisibilityDistance = Math.max(lod4MinimumDistance, maxDimension * lod4DistanceRatio);
+    updateLod4Visibility = () => {
+      lod4Layer.visible = camera.position.distanceTo(activeControls.target) <= lod4VisibilityDistance;
+    };
+    activeControls.addEventListener("change", updateLod4Visibility);
+    activeControls.update();
+    updateLod4Visibility();
 
     const activeRenderer = renderer;
     const resize = () => {
