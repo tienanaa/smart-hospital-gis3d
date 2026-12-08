@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { buildExteriorLayer } from "./exteriorLayer";
 import { attachRoomPicking } from "./roomPicking";
 import { filterLayerByLevel } from "./routeLayer";
 import type { FloorModel } from "./types";
@@ -14,6 +15,8 @@ export function updateFloorScene(
   marks: RouteMarks = { start: null, end: null },
   /** Làm mờ khối phòng để nhìn thấy khói/lửa bên trong */
   ghostRooms = false,
+  /** Hiển thị mặt ngoài tòa nhà khi xem toàn bệnh viện ở chế độ thường */
+  showExterior = true,
 ) {
   for (const floor of model.floors) {
     floor.group.visible = level === null || floor.level === level;
@@ -30,11 +33,15 @@ export function updateFloorScene(
     const material = room.mesh.material;
     material.emissive.setHex(emissive);
     const marked = id === marks.start || id === marks.end;
-    material.opacity = ghostRooms && !marked ? 0.28 : 1;
-    material.depthWrite = !ghostRooms || marked;
+    const isStaircase = room.solid.spacetype.toLowerCase() === "staircase";
+    material.opacity = isStaircase && !marked ? 0.18 : ghostRooms && !marked ? 0.28 : 1;
+    material.depthWrite = !(isStaircase && !marked) && (!ghostRooms || marked);
   }
   filterLayerByLevel(model.routeLayer, level);
   filterLayerByLevel(model.fireLayer, level);
+  if (model.exteriorLayer) {
+    model.exteriorLayer.visible = showExterior && level === null && !ghostRooms;
+  }
 }
 
 function disposeObject(object: THREE.Object3D) {
@@ -87,7 +94,6 @@ export function useFloorScene(
     const center = bounds.getCenter(new THREE.Vector3());
     const size = bounds.getSize(new THREE.Vector3());
     const maxDimension = Math.max(size.x, size.y, size.z, 10);
-    const lod4Distance = Math.max(18, maxDimension * 0.3);
 
     const gridSize = Math.max(size.x, size.y, 30) * 2.25;
    const cellSize = 2; // <-- Đổi số này (ví dụ từ 1 lên 2, 3, 5...) để ô lưới to hơn
@@ -104,7 +110,10 @@ export function useFloorScene(
     scene.add(model.routeLayer);
     scene.add(model.fireLayer);
     scene.add(model.lod4Layer);
-    model.lod4Layer.visible = false;
+    model.lod4Layer.visible = true;
+    const exteriorLayer = buildExteriorLayer(model.rooms);
+    model.exteriorLayer = exteriorLayer;
+    scene.add(exteriorLayer);
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.7));
     const keyLight = new THREE.DirectionalLight(0xffffff, 0.8);
@@ -137,6 +146,11 @@ export function useFloorScene(
       scene.remove(model.fireLayer);
       scene.remove(model.lod4Layer);
       disposeObject(model.lod4Layer);
+      if (model.exteriorLayer) {
+        scene.remove(model.exteriorLayer);
+        disposeObject(model.exteriorLayer);
+        model.exteriorLayer = undefined;
+      }
       for (const floor of sceneFloors) {
         disposeObject(floor.group);
       }
@@ -191,8 +205,6 @@ export function useFloorScene(
     const animate = () => {
       animationFrame = window.requestAnimationFrame(animate);
       controls?.update();
-      // LOD 4 bật các chi tiết ghế khi camera vào gần khu vực hành lang.
-      model.lod4Layer.visible = (controls?.getDistance() ?? Infinity) <= lod4Distance;
       renderer?.render(scene, camera);
     };
     animate();

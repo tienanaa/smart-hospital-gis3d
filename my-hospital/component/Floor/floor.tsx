@@ -6,6 +6,7 @@ import type { DbVoxelState, RoomOption } from "@/lib/dijkstra";
 import { loadFireOverview, loadFireVoxels, type FireOverview } from "./fire";
 import { drawFire } from "./fireLayer";
 import { loadGeometry } from "./loadGeometry";
+import { applyLod4DbLayer, loadLod4DbData, type Lod4DbData } from "./lod4DbLayer";
 import { buildFloorModel } from "./roomGeometry";
 import { RoomPopup } from "./RoomPopup";
 import { roomName } from "./RoomDetails";
@@ -45,6 +46,8 @@ export default function Floor() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sceneError, setSceneError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [lod4DbData, setLod4DbData] = useState<Lod4DbData | null>(null);
+  const [showExterior, setShowExterior] = useState(true);
 
   // Tìm đường
   const [graph, setGraph] = useState<RoutingGraph | null>(null);
@@ -88,12 +91,18 @@ export default function Floor() {
       return;
     }
     setListOpen(false);
+    setRouteOpen(false);
+    setPickTarget(null);
     setRoomId(id);
   }, [setRouteEndpoint]);
 
-  const closePopup = useCallback(() => {
+  const closeRoomPopup = useCallback(() => {
     setListOpen(false);
     setRoomId(null);
+    listButtonRef.current?.focus();
+  }, []);
+
+  const closeRoutePopup = useCallback(() => {
     setRouteOpen(false);
     setPickTarget(null);
     listButtonRef.current?.focus();
@@ -193,12 +202,26 @@ export default function Floor() {
   }, [model, shownFire, fireConfig]);
 
   useEffect(() => {
+    let active = true;
+    loadLod4DbData().then((data) => {
+      if (active) setLod4DbData(data);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (model && lod4DbData) {
+      applyLod4DbLayer(model.lod4Layer, lod4DbData, model.rooms);
+    }
+  }, [model, lod4DbData]);
+
+  useEffect(() => {
     if (model) {
       updateFloorScene(model, level, roomId, showMarks
         ? { start: routeStart, end: markEnd }
-        : { start: null, end: null }, shownFire !== null);
+        : { start: null, end: null }, shownFire !== null, showExterior);
     }
-  }, [model, level, roomId, route, showMarks, routeStart, markEnd, shownFire]);
+  }, [model, level, roomId, route, showMarks, routeStart, markEnd, shownFire, lod4DbData, showExterior]);
 
   const visibleRooms = rooms.filter((room) => level === null || room.level === level);
   const selectedRoom = visibleRooms.find((room) => room.solid.solidid === roomId);
@@ -226,6 +249,7 @@ export default function Floor() {
 
   function openRoute(mode: RouteMode, which?: RouteEnd, id?: string) {
     setListOpen(false);
+    setRoomId(null);
     setRouteOpen(true);
     if (mode !== routeMode) {
       setRouteMode(mode);
@@ -258,7 +282,7 @@ export default function Floor() {
   }
 
   const showList = !routeOpen && listOpen && visibleRooms.length > 0;
-  const shownRoom = selectedRoom;
+  const shownRoom = routeOpen ? undefined : selectedRoom;
   const popupOpen = routeOpen || Boolean(shownRoom || showList);
   const routable = (id: string) => !graph || graph.nodesOfRoom.has(id);
   const stepIndex = Math.max(0, timeSteps.indexOf(timeStep));
@@ -269,11 +293,14 @@ export default function Floor() {
   useEffect(() => {
     if (!popupOpen) return;
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closePopup();
+      if (event.key === "Escape") {
+        if (routeOpen) closeRoutePopup();
+        else closeRoomPopup();
+      }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [popupOpen, closePopup]);
+  }, [popupOpen, routeOpen, closeRoomPopup, closeRoutePopup]);
 
   return (
     <section aria-label="Mô hình không gian bệnh viện" className="relative h-full overflow-hidden">
@@ -283,7 +310,7 @@ export default function Floor() {
          <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl bg-slate-950/90 p-2 w-fit ring-1 ring-white/20 shadow-xl">
           <button type="button" disabled={!model}
             aria-expanded={routeOpen && routeMode === "exit"}
-            onClick={() => routeOpen && routeMode === "exit" ? closePopup() : openRoute("exit")}
+            onClick={() => routeOpen && routeMode === "exit" ? closeRoutePopup() : openRoute("exit")}
             className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">
             Thoát hiểm
           </button>
@@ -334,6 +361,12 @@ export default function Floor() {
                 {option === null ? "Toàn bệnh viện" : `Tầng ${option}`}
               </button>
             ))}
+            <button type="button" disabled={!model || level !== null || shownFire !== null}
+              aria-pressed={showExterior && level === null && shownFire === null}
+              onClick={() => setShowExterior((value) => !value)}
+              className="rounded-lg border border-white/20 px-3 py-2 text-sm font-medium hover:bg-white/15 aria-pressed:bg-sky-700 disabled:opacity-40">
+              Mặt ngoài
+            </button>
             <button ref={listButtonRef} type="button" disabled={!visibleRooms.length}
             aria-expanded={showList} aria-controls={showList ? "room-popup" : undefined}
             onClick={() => {
@@ -362,14 +395,7 @@ export default function Floor() {
               ? "Chưa có dữ liệu hình học cho chế độ xem này." : "Chưa có phòng trong cơ sở dữ liệu.")}
           </p>
         )}
-        {model?.lod4Warnings.length ? (
-          <details role="status" className="pointer-events-auto max-h-36 w-fit max-w-[min(32rem,90vw)] overflow-auto rounded-lg bg-amber-950/90 px-3 py-2 text-xs text-amber-100">
-            <summary className="cursor-pointer font-semibold">Chi tiết LOD 4 có vị trí bị bỏ qua ({model.lod4Warnings.length})</summary>
-            <ul className="mt-2 list-disc space-y-1 pl-4">
-              {model.lod4Warnings.map((warning) => <li key={warning}>{warning}</li>)}
-            </ul>
-          </details>
-        ) : null}
+      
 
         <div className="pointer-events-none absolute right-3 top-[5px] z-20 flex max-h-[calc(100%-1rem)] max-w-[calc(100%-1.5rem)] flex-col items-end gap-2 overflow-visible sm:right-4">
           {!routeOpen && (
@@ -387,7 +413,7 @@ export default function Floor() {
 
           {(shownRoom || showList) && (
             <div className="pointer-events-auto">
-            <RoomPopup room={shownRoom} rooms={visibleRooms} onSelect={selectRoom} onClose={closePopup}
+            <RoomPopup room={shownRoom} rooms={visibleRooms} onSelect={selectRoom} onClose={closeRoomPopup}
               onRouteFrom={shownRoom && routable(shownRoom.solid.solidid) ? (id) => openRoute("room", "start", id) : undefined}
               onRouteTo={shownRoom && routable(shownRoom.solid.solidid) ? (id) => openRoute("room", "end", id) : undefined} />
             </div>
@@ -419,7 +445,7 @@ export default function Floor() {
               onFind={findRoute}
               route={route}
               onClear={() => setRouteQuery(null)}
-              onClose={closePopup}
+              onClose={closeRoutePopup}
               onStepSelect={(stepLevel) => selectFloor(stepLevel)}
             />
             </div>
