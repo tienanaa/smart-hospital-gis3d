@@ -28,6 +28,7 @@ import HelpContact from "../HelpContact";
 
 type RouteQuery = { mode: RouteMode; start: string; end: string | null };
 type FireData = { scenarioId: string; timeStep: number; voxels: DbVoxelState[] };
+type DisplayLevel = "lod3" | "lod4";
 
 const playbackInterval = 1500;
 
@@ -49,6 +50,8 @@ export default function Floor() {
   const [attempt, setAttempt] = useState(0);
   const [lod4DbData, setLod4DbData] = useState<Lod4DbData | null>(null);
   const [showExterior, setShowExterior] = useState(true);
+  const [displayLevel, setDisplayLevel] = useState<DisplayLevel>("lod3");
+  const showLod4 = displayLevel === "lod4";
 
   // Tìm đường
   const [graph, setGraph] = useState<RoutingGraph | null>(null);
@@ -220,9 +223,9 @@ export default function Floor() {
     if (model) {
       updateFloorScene(model, level, roomId, showMarks
         ? { start: routeStart, end: markEnd }
-        : { start: null, end: null }, shownFire !== null, showExterior);
+        : { start: null, end: null }, shownFire !== null, showExterior, showLod4);
     }
-  }, [model, level, roomId, route, showMarks, routeStart, markEnd, shownFire, lod4DbData, showExterior]);
+  }, [model, level, roomId, route, showMarks, routeStart, markEnd, shownFire, lod4DbData, showExterior, showLod4]);
 
   const visibleRooms = rooms.filter((room) => level === null || room.level === level);
   const selectedRoom = visibleRooms.find((room) => room.solid.solidid === roomId);
@@ -353,7 +356,7 @@ export default function Floor() {
             {fireError && <span role="alert" className="text-xs text-red-300">{fireError}</span>}
           </div>
           </div>
-        <div className="pointer-events-auto flex max-h-[45dvh] w-fit max-w-full shrink-0 flex-wrap items-center gap-2 overflow-y-auto rounded-xl border border-white/15 p-2 text-white shadow-lg">
+        <div className="pointer-events-auto flex max-h-[55dvh] w-fit max-w-full shrink-0 flex-wrap items-center gap-2 overflow-y-auto rounded-xl border border-white/15 p-2 text-white shadow-lg">
           <h1 className="sr-only">Mô hình không gian bệnh viện</h1>
           <div role="group" aria-label="Chọn tầng" className="flex flex-wrap gap-1 flex-col  bg-neutral-950/90 p-2 text-white shadow-lg gap-2 overflow-y-auto rounded-xl">
             {[null, ...levels].map((option) => (
@@ -369,6 +372,26 @@ export default function Floor() {
               className="rounded-lg border border-white/20 px-3 py-2 text-sm font-medium hover:bg-white/15 aria-pressed:bg-sky-700 disabled:opacity-40">
               Mặt ngoài
             </button>
+            <div role="group" aria-label="Chọn mức hiển thị"
+              className="flex flex-col gap-1.5 rounded-lg border border-white/20 p-1.5">
+              <span className="px-1 text-xs font-medium text-slate-300">Mức hiện</span>
+              <div className="grid grid-cols-2 gap-1">
+                <button type="button" disabled={!model}
+                  aria-pressed={displayLevel === "lod3"}
+                  title="Hiển thị khối phòng (LOD 3)"
+                  onClick={() => setDisplayLevel("lod3")}
+                  className="rounded-md px-2.5 py-1.5 text-xs font-semibold hover:bg-white/15 aria-pressed:bg-teal-700 disabled:opacity-40">
+                  LOD 3
+                </button>
+                <button type="button" disabled={!model}
+                  aria-pressed={displayLevel === "lod4"}
+                  title="Hiển thị chi tiết cửa, băng ghế, cầu thang (LOD 4)"
+                  onClick={() => setDisplayLevel("lod4")}
+                  className="rounded-md px-2.5 py-1.5 text-xs font-semibold hover:bg-white/15 aria-pressed:bg-teal-700 disabled:opacity-40">
+                  LOD 4
+                </button>
+              </div>
+            </div>
             <button ref={listButtonRef} type="button" disabled={!visibleRooms.length}
             aria-expanded={showList} aria-controls={showList ? "room-popup" : undefined}
             onClick={() => {

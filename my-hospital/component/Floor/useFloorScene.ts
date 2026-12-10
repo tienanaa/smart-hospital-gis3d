@@ -1,13 +1,9 @@
 import { useEffect, type RefObject } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { buildExteriorLayer } from "./exteriorLayer";
 import { attachRoomPicking } from "./roomPicking";
 import { filterLayerByLevel } from "./routeLayer";
 import type { FloorModel } from "./types";
-
-const lod4MinimumDistance = 12;
-const lod4DistanceRatio = 0.15;
 
 export type RouteMarks = { start: string | null; end: string | null };
 
@@ -20,10 +16,13 @@ export function updateFloorScene(
   ghostRooms = false,
   /** Hiển thị mặt ngoài tòa nhà khi xem toàn bệnh viện ở chế độ thường */
   showExterior = true,
+  /** Hiển thị chi tiết hành lang LOD 4 (cửa, băng ghế, cầu thang) */
+  showLod4 = false,
 ) {
   for (const floor of model.floors) {
     floor.group.visible = level === null || floor.level === level;
   }
+  model.lod4Layer.visible = showLod4;
   for (const seats of model.lod4Layer.children) {
     seats.visible = level === null || seats.userData.level === level;
   }
@@ -86,8 +85,8 @@ export function useFloorScene(
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1a1a1a);
-    let updateLod4Visibility: (() => void) | null = null;
     const lod4Layer = model.lod4Layer;
+    const exteriorLayer = model.exteriorLayer;
 
     const bounds = new THREE.Box3();
     const sceneFloors = model.floors;
@@ -115,9 +114,9 @@ export function useFloorScene(
     scene.add(model.routeLayer);
     scene.add(model.fireLayer);
     scene.add(lod4Layer);
-    const exteriorLayer = buildExteriorLayer(model.rooms);
-    model.exteriorLayer = exteriorLayer;
-    scene.add(exteriorLayer);
+    if (exteriorLayer) {
+      scene.add(exteriorLayer);
+    }
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.7));
     const keyLight = new THREE.DirectionalLight(0xffffff, 0.8);
@@ -142,9 +141,6 @@ export function useFloorScene(
     let animationFrame = 0;
     let errorTimeout = 0;
     const cleanupScene = () => {
-      if (updateLod4Visibility) {
-        controls?.removeEventListener("change", updateLod4Visibility);
-      }
       controls?.dispose();
       disposeObject(grid);
       disposeObject(model.routeLayer);
@@ -153,10 +149,9 @@ export function useFloorScene(
       scene.remove(model.fireLayer);
       scene.remove(lod4Layer);
       disposeObject(lod4Layer);
-      if (model.exteriorLayer) {
-        scene.remove(model.exteriorLayer);
-        disposeObject(model.exteriorLayer);
-        model.exteriorLayer = undefined;
+      if (exteriorLayer) {
+        scene.remove(exteriorLayer);
+        disposeObject(exteriorLayer);
       }
       for (const floor of sceneFloors) {
         disposeObject(floor.group);
@@ -193,13 +188,7 @@ export function useFloorScene(
     activeControls.maxDistance = 120;    // Khoảng cách zoom xa nhất
     activeControls.enableDamping = true;
     activeControls.dampingFactor = 0.06;
-    const lod4VisibilityDistance = Math.max(lod4MinimumDistance, maxDimension * lod4DistanceRatio);
-    updateLod4Visibility = () => {
-      lod4Layer.visible = camera.position.distanceTo(activeControls.target) <= lod4VisibilityDistance;
-    };
-    activeControls.addEventListener("change", updateLod4Visibility);
     activeControls.update();
-    updateLod4Visibility();
 
     const activeRenderer = renderer;
     const resize = () => {

@@ -4,6 +4,7 @@ import type { Vertex, Edge, Solid, Face, GeometryData, FloorModel, Room } from "
 import { makeRoomLabel } from "./roomLabel";
 import { roomName } from "./RoomDetails";
 import { computeLod4Layout, lod4Config, type Lod4Bench, type Lod4Door, type Lod4Footprint } from "./lod4Layout";
+import { buildExteriorLayer } from "./exteriorLayer";
 
 const roomHeight = 3;
 const spaceColors: Record<string, number> = {
@@ -242,6 +243,7 @@ export function buildFloorModel(data: GeometryData): FloorModel {
     fireLayer: Object.assign(new THREE.Group(), { name: "fire" }),
     lod4Layer,
     lod4Warnings: lod4Layout.warnings,
+    exteriorLayer: buildExteriorLayer(rooms),
   };
 }
 
