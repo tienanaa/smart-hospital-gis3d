@@ -16,6 +16,10 @@ const exteriorConfig = {
   entranceWidth: 4.8,
   entranceHeight: 3.1,
   canopyDepth: 1.2,
+  sideExitY: 11.5,
+  sideExitWidth: 1.8,
+  sideExitHeight: 2.4,
+  sideCanopyDepth: 0.8,
   signBoardWidth: 3.2,
   signBoardHeight: 1.7,
   crossLength: 1.15,
@@ -28,6 +32,8 @@ type ExteriorAssets = {
   frameMaterial: THREE.MeshStandardMaterial;
   windowMaterial: THREE.MeshStandardMaterial;
   roofMaterial: THREE.MeshStandardMaterial;
+  sideDoorMaterial: THREE.MeshStandardMaterial;
+  exitSignMaterial: THREE.MeshStandardMaterial;
   signBoardMaterial: THREE.MeshStandardMaterial;
   crossMaterial: THREE.MeshStandardMaterial;
 };
@@ -59,6 +65,16 @@ function createExteriorAssets(): ExteriorAssets {
       transparent: true,
       opacity: 0.72,
       roughness: 0.85,
+    }),
+    sideDoorMaterial: new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      roughness: 0.45,
+      metalness: 0.25,
+    }),
+    exitSignMaterial: new THREE.MeshStandardMaterial({
+      color: 0x22c55e,
+      emissive: 0x14532d,
+      roughness: 0.35,
     }),
     signBoardMaterial: new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -190,7 +206,20 @@ export function buildExteriorLayer(rooms: Room[]): THREE.Group {
   addBox(centerX - ew / 2 + 0.12, minY - cd + 0.12, baseZ + eh / 2, 0.22, 0.22, eh, assets.frameMaterial);
   addBox(centerX + ew / 2 - 0.12, minY - cd + 0.12, baseZ + eh / 2, 0.22, 0.22, eh, assets.frameMaterial);
 
-  // 7. Biểu tượng chữ thập đỏ (+) trên nền trắng gắn mặt tiền tầng mái
+  // 7. Cửa phụ / lối thoát hiểm tầng 1 ở mặt hông bên phải (x = maxX, y = 11.5, khớp nút n1_28)
+  const sew = Math.min(exteriorConfig.sideExitWidth, depth * 0.4);
+  const seh = exteriorConfig.sideExitHeight;
+  const scd = exteriorConfig.sideCanopyDepth;
+  const sideY = Math.min(
+    Math.max(exteriorConfig.sideExitY, minY + sew / 2 + 0.3),
+    maxY - sew / 2 - 0.3,
+  );
+  addBox(maxX + 0.04, sideY, baseZ + (seh + 0.14) / 2, wt + 0.12, sew + 0.2, seh + 0.14, assets.frameMaterial);
+  addBox(maxX + 0.08, sideY, baseZ + seh / 2, 0.08, sew, seh, assets.sideDoorMaterial);
+  addBox(maxX + scd / 2, sideY, baseZ + seh + 0.22, scd, sew + 0.6, 0.14, assets.frameMaterial);
+  addBox(maxX + scd - 0.04, sideY, baseZ + seh + 0.44, 0.1, 1.1, 0.32, assets.exitSignMaterial);
+
+  // 8. Biểu tượng chữ thập đỏ (+) trên nền trắng gắn mặt tiền tầng mái
   const signY = minY - 0.14;
   const signZ = topZ + rt + ph + exteriorConfig.signBoardHeight / 2;
   addBox(centerX, signY, signZ, exteriorConfig.signBoardWidth, 0.16, exteriorConfig.signBoardHeight, assets.signBoardMaterial);
