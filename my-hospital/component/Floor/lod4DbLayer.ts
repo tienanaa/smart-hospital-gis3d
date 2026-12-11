@@ -78,7 +78,7 @@ function createAssets(): Lod4DbAssets {
   };
 }
 
-/** Tải dữ liệu cửa (udm_door), cầu thang (udm_stair) và ghế chờ (udm_bench) từ API /api/v1/lod4. */
+// Tải dữ liệu cửa, cầu thang và ghế chờ từ API LOD 4.
 export async function loadLod4DbData(): Promise<Lod4DbData> {
   try {
     const response = await fetch("/api/v1/lod4", { cache: "no-store" });
@@ -186,7 +186,7 @@ function addDbStairMesh(
     group.add(mesh);
   };
 
-  // Vế 1: đi từ mép hành lang tầng dưới vào phía trong lên chiếu nghỉ (nửa chiều cao tầng)
+  // Vế 1 đi từ tầng dưới lên chiếu nghỉ giữa tầng.
   for (let index = 0; index < halfSteps; index += 1) {
     const progress = (index + 0.5) / halfSteps;
     const along = positive
@@ -197,7 +197,7 @@ function addDbStairMesh(
     addBox(along, centerCross - crossOffset, zTop, stepTread, flightWidth, height, assets.stepMaterial);
   }
 
-  // Chiếu nghỉ giữa tầng nằm sát phía tường ngoài
+  // Chiếu nghỉ giữa tầng.
   const landingAlong = positive
     ? maxAlong - landingDepth / 2
     : minAlong + landingDepth / 2;
@@ -211,7 +211,7 @@ function addDbStairMesh(
     assets.landingMaterial,
   );
 
-  // Vế 2: quay ngược từ chiếu nghỉ đi lên tới đúng mép hành lang tầng trên
+  // Vế 2 đi ngược từ chiếu nghỉ lên tầng trên.
   for (let index = 0; index < halfSteps; index += 1) {
     const progress = (index + 0.5) / halfSteps;
     const along = positive
@@ -257,9 +257,7 @@ function addDbBenchMesh(layer: THREE.Group, bench: DbBench, assets: Lod4DbAssets
   layer.add(group);
 }
 
-/**
- * Gắn cửa (udm_door), cầu thang (udm_stair) và ghế chờ (udm_bench) từ Supabase vào lod4Layer có sẵn.
- */
+// Gắn cửa, cầu thang và ghế chờ từ Supabase vào lớp LOD 4.
 export function applyLod4DbLayer(layer: THREE.Group, data: Lod4DbData, rooms: Room[]) {
   const removePrefixes = ["db-door-", "db-stair-", "db-bench-"];
 

@@ -62,7 +62,7 @@ function getLod4Client(): SupabaseClient<Lod4Database> {
   return getSupabaseClient() as unknown as SupabaseClient<Lod4Database>;
 }
 
-/** Danh sách cửa đơn giản gắn với phòng (udm_solid) và nút mạng (node). */
+// Lấy danh sách cửa từ bảng udm_door.
 export async function getDoors(): Promise<UdmDoor[]> {
   const { data, error } = await getLod4Client()
     .from("udm_door")
@@ -72,7 +72,7 @@ export async function getDoors(): Promise<UdmDoor[]> {
   return data ?? [];
 }
 
-/** Danh sách các vế cầu thang nối tầng (from_solidid -> to_solidid) gắn cung dọc (arc). */
+// Lấy danh sách cầu thang nối tầng từ bảng udm_stair.
 export async function getStairs(): Promise<UdmStair[]> {
   const { data, error } = await getLod4Client()
     .from("udm_stair")
@@ -82,10 +82,7 @@ export async function getStairs(): Promise<UdmStair[]> {
   return data ?? [];
 }
 
-/**
- * Danh sách ghế chờ hành lang lưu trong bảng udm_bench.
- * Trả về mảng rỗng nếu bảng chưa được tạo trên Supabase để giữ fallback thủ tục.
- */
+// Lấy danh sách ghế chờ hành lang từ bảng udm_bench.
 export async function getBenches(): Promise<UdmBench[]> {
   const { data, error } = await getLod4Client()
     .from("udm_bench")

@@ -46,7 +46,7 @@ function RoomField({ label, which, options, value, onChange, picking, onPick }: 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
 
-  // Đồng bộ khi điểm được chọn từ nơi khác (bấm trên mô hình, đổi chiều…)
+  // Đồng bộ ô nhập khi điểm được chọn từ bản đồ hoặc đổi chiều.
   const [syncedDisplay, setSyncedDisplay] = useState(display);
   if (syncedDisplay !== display) {
     setSyncedDisplay(display);
@@ -139,7 +139,6 @@ export function RoutePopup({
 }: {
   mode: RouteMode;
   onModeChange: (mode: RouteMode) => void;
-  /** Mô tả kịch bản cháy đang mô phỏng (null = bình thường) */
   fireLabel: string | null;
   fireLoading: boolean;
   options: RoomOption[];

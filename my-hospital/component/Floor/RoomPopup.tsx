@@ -7,7 +7,6 @@ export function RoomPopup({ room, rooms, onSelect, onClose, onRouteFrom, onRoute
   rooms: Room[];
   onSelect: (id: string) => void;
   onClose: () => void;
-  /** Đặt phòng đang xem làm điểm bắt đầu / kết thúc (chỉ có khi phòng nối vào mạng lưới) */
   onRouteFrom?: (id: string) => void;
   onRouteTo?: (id: string) => void;
 }) {

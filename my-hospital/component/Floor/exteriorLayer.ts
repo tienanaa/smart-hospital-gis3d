@@ -88,10 +88,7 @@ function createExteriorAssets(): ExteriorAssets {
   };
 }
 
-/**
- * Dựng lớp mặt ngoài bệnh viện đơn giản từ bounding box các phòng hiện có:
- * tường bao kính mờ, cột + dải phân tầng, cửa sổ ngang, mái bằng + sảnh chính + chữ thập đỏ.
- */
+// Dựng lớp vỏ mặt ngoài công trình từ bounding box các phòng hiện có.
 export function buildExteriorLayer(rooms: Room[]): THREE.Group {
   const layer = new THREE.Group();
   layer.name = "hospital-exterior";
@@ -145,14 +142,14 @@ export function buildExteriorLayer(rooms: Room[]): THREE.Group {
   const centerY = (minY + maxY) / 2;
   const centerZ = baseZ + totalHeight / 2;
 
-  // 1. 4 mặt tường bao kính mờ bán trong suốt
+  // Tường bao kính mờ bán trong suốt.
   const wt = exteriorConfig.wallThickness;
   addBox(centerX, minY, centerZ, width, wt, totalHeight, assets.wallMaterial);
   addBox(centerX, maxY, centerZ, width, wt, totalHeight, assets.wallMaterial);
   addBox(minX, centerY, centerZ, wt, depth, totalHeight, assets.wallMaterial);
   addBox(maxX, centerY, centerZ, wt, depth, totalHeight, assets.wallMaterial);
 
-  // 2. Dải phân tầng ngang ở các cao độ sàn (z = 0, 4, 8, 12)
+  // Dải phân tầng ngang ở các cao độ sàn.
   const bt = exteriorConfig.bandThickness;
   const bh = exteriorConfig.bandHeight;
   for (let floor = 0; floor <= maxLevel; floor += 1) {
@@ -163,7 +160,7 @@ export function buildExteriorLayer(rooms: Room[]): THREE.Group {
     addBox(maxX, centerY, z, bt, depth + bt, bh, assets.frameMaterial);
   }
 
-  // 3. Hệ cột đứng ở 4 góc và dọc mặt trước/sau
+  // Hệ cột đứng chu vi tòa nhà.
   const cs = exteriorConfig.columnSize;
   const xCount = Math.max(2, Math.round(width / exteriorConfig.columnSpacing));
   for (let index = 0; index <= xCount; index += 1) {
@@ -178,7 +175,7 @@ export function buildExteriorLayer(rooms: Room[]): THREE.Group {
     addBox(maxX, y, centerZ, cs, cs, totalHeight, assets.frameMaterial);
   }
 
-  // 4. Dải cửa sổ kính xanh ngang theo từng tầng
+  // Dải cửa sổ kính ngang theo từng tầng.
   const winT = wt + 0.04;
   for (let floor = 0; floor < maxLevel; floor += 1) {
     const winZ = baseZ + floor * exteriorConfig.floorHeight + exteriorConfig.windowCenterZ;
@@ -188,7 +185,7 @@ export function buildExteriorLayer(rooms: Room[]): THREE.Group {
     addBox(maxX, centerY, winZ, winT, depth - cs, exteriorConfig.windowHeight, assets.windowMaterial);
   }
 
-  // 5. Mái bằng và gờ mái thấp (parapet)
+  // Mái bằng và gờ mái parapet.
   const rt = exteriorConfig.roofThickness;
   addBox(centerX, centerY, topZ + rt / 2, width + bt, depth + bt, rt, assets.roofMaterial);
   const ph = exteriorConfig.parapetHeight;
@@ -198,7 +195,7 @@ export function buildExteriorLayer(rooms: Room[]): THREE.Group {
   addBox(minX, centerY, pz, bt, depth + bt, ph, assets.frameMaterial);
   addBox(maxX, centerY, pz, bt, depth + bt, ph, assets.frameMaterial);
 
-  // 6. Mái hiên sảnh chính tầng 1 ở mặt tiền phía trước (y = minY)
+  // Mái hiên sảnh chính tầng 1 ở mặt tiền.
   const ew = Math.min(exteriorConfig.entranceWidth, width * 0.4);
   const eh = exteriorConfig.entranceHeight;
   const cd = exteriorConfig.canopyDepth;
@@ -206,7 +203,7 @@ export function buildExteriorLayer(rooms: Room[]): THREE.Group {
   addBox(centerX - ew / 2 + 0.12, minY - cd + 0.12, baseZ + eh / 2, 0.22, 0.22, eh, assets.frameMaterial);
   addBox(centerX + ew / 2 - 0.12, minY - cd + 0.12, baseZ + eh / 2, 0.22, 0.22, eh, assets.frameMaterial);
 
-  // 7. Cửa phụ / lối thoát hiểm tầng 1 ở mặt hông bên phải (x = maxX, y = 11.5, khớp nút n1_28)
+  // Cửa phụ lối thoát hiểm tầng 1 ở mặt hông phải.
   const sew = Math.min(exteriorConfig.sideExitWidth, depth * 0.4);
   const seh = exteriorConfig.sideExitHeight;
   const scd = exteriorConfig.sideCanopyDepth;
@@ -219,7 +216,7 @@ export function buildExteriorLayer(rooms: Room[]): THREE.Group {
   addBox(maxX + scd / 2, sideY, baseZ + seh + 0.22, scd, sew + 0.6, 0.14, assets.frameMaterial);
   addBox(maxX + scd - 0.04, sideY, baseZ + seh + 0.44, 0.1, 1.1, 0.32, assets.exitSignMaterial);
 
-  // 8. Biểu tượng chữ thập đỏ (+) trên nền trắng gắn mặt tiền tầng mái
+  // Biểu tượng chữ thập đỏ gắn mặt tiền tầng mái.
   const signY = minY - 0.14;
   const signZ = topZ + rt + ph + exteriorConfig.signBoardHeight / 2;
   addBox(centerX, signY, signZ, exteriorConfig.signBoardWidth, 0.16, exteriorConfig.signBoardHeight, assets.signBoardMaterial);

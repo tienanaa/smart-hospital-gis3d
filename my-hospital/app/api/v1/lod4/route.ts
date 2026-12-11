@@ -1,10 +1,7 @@
 import { connection } from "next/server";
 import { getBenches, getDoors, getStairs } from "@/lib/repositories/lod4.repository";
 
-/**
- * GET /api/v1/lod4
- * Trả về danh sách cửa (udm_door), cầu thang nối tầng (udm_stair) và ghế chờ (udm_bench) cho lớp LOD 4.
- */
+// Trả về danh sách cửa, cầu thang và ghế chờ (LOD 4).
 export async function GET() {
   await connection();
   try {

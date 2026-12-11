@@ -12,11 +12,8 @@ export function updateFloorScene(
   level: number | null,
   roomId: string | null,
   marks: RouteMarks = { start: null, end: null },
-  /** Làm mờ khối phòng để nhìn thấy khói/lửa bên trong */
   ghostRooms = false,
-  /** Hiển thị mặt ngoài tòa nhà khi xem toàn bệnh viện ở chế độ thường */
   showExterior = true,
-  /** Hiển thị chi tiết hành lang LOD 4 (cửa, băng ghế, cầu thang) */
   showLod4 = true,
 ) {
   for (const floor of model.floors) {
@@ -100,7 +97,7 @@ export function useFloorScene(
     const maxDimension = Math.max(size.x, size.y, size.z, 10);
 
     const gridSize = Math.max(size.x, size.y, 30) * 2.25;
-   const cellSize = 2; // <-- Đổi số này (ví dụ từ 1 lên 2, 3, 5...) để ô lưới to hơn
+    const cellSize = 2;
     const divisions = Math.max(10, Math.min(200, Math.round(gridSize / cellSize)));
     const grid = new THREE.GridHelper(
     gridSize,
@@ -181,11 +178,11 @@ export function useFloorScene(
     const activeControls = new OrbitControls(camera, renderer.domElement);
     controls = activeControls;
     activeControls.target.copy(center);
-    activeControls.enableRotate = true; // Không cho xoay góc camera
-    activeControls.enablePan = true;     // Cho phép kéo di chuyển ngang / dọc (không đổi góc nhìn)
-    activeControls.enableZoom = true;    // Cho phép phóng to / thu nhỏ
-    activeControls.minDistance = 5;      // Khoảng cách zoom gần nhất
-    activeControls.maxDistance = 120;    // Khoảng cách zoom xa nhất
+    activeControls.enableRotate = true;
+    activeControls.enablePan = true;
+    activeControls.enableZoom = true;
+    activeControls.minDistance = 5;
+    activeControls.maxDistance = 120;
     activeControls.enableDamping = true;
     activeControls.dampingFactor = 0.06;
     activeControls.update();

@@ -11,24 +11,21 @@ import {
 } from "@/lib/dijkstra";
 import { fetchResource } from "./loadGeometry";
 
-/** Đồ thị mạng lưới đường đi (node + arc) và liên kết node ↔ phòng. */
+// Đồ thị mạng đường đi và liên kết node với phòng.
 export type RoutingGraph = {
   nodes: DbNode[];
   arcs: DbArc[];
   nodeById: Map<string, DbNode>;
-  /** nodeid → solidid của phòng chứa node đó */
   roomOfNode: Map<string, string>;
-  /** solidid → danh sách nodeid nằm trong phòng */
   nodesOfRoom: Map<string, string[]>;
 };
 
-/** Thông tin hiển thị của phòng dùng để đặt tên mốc chỉ đường. */
-/** Thông tin hiển thị của phòng; `spacetype` dùng để nhận biết thang máy. */
+// Thông tin hiển thị phòng (spacetype dùng để nhận biết thang máy).
 export type RoomLabel = { name: string; level: number | null; spacetype?: string };
 
 export type RoutePoint = { x: number; y: number; z: number; level: number };
 
-/** Dữ liệu khói/nhiệt của kịch bản cháy đang chọn (null = bình thường). */
+// Dữ liệu khói/nhiệt của kịch bản cháy đang chọn (null khi bình thường).
 export type FireContext = {
   scenarioName: string;
   voxels: DbVoxelState[];
@@ -53,11 +50,9 @@ export type RouteStep = {
   kind: StepKind;
   title: string;
   detail?: string;
-  /** Quãng đường (m) đi từ mốc trước đến mốc này */
   distance: number;
   level: number;
   nodeId: string;
-  /** Đoạn đường dẫn tới mốc này có đi qua vùng khói/nhiệt (đã bị phạt chi phí) */
   hazard?: boolean;
 };
 
@@ -70,7 +65,6 @@ export type RouteResult =
       distance: number;
       steps: RouteStep[];
       points: RoutePoint[];
-      /** Cờ nguy hiểm cho từng đoạn points[i] → points[i + 1] */
       hazards: boolean[];
       levels: number[];
       scenarioName: string | null;
@@ -89,7 +83,7 @@ export async function loadRoutingGraph(): Promise<RoutingGraph> {
   return buildRoutingGraph(nodes, arcs, nodeSolids);
 }
 
-/** Dựng đồ thị tìm đường từ dữ liệu thô của bảng node, arc, node_solid. */
+// Dựng đồ thị tìm đường từ dữ liệu node, arc và node_solid.
 export function buildRoutingGraph(nodes: DbNode[], arcs: DbArc[], nodeSolids: DbNodeSolid[]): RoutingGraph {
   const roomOfNode = new Map<string, string>();
   const nodesOfRoom = new Map<string, string[]>();
@@ -117,7 +111,7 @@ function levelOf(
   return roomLevel ?? Math.round(node.z / floorHeight) + 1;
 }
 
-/** Tên mốc tại một node: tên phòng chứa node, hoặc phòng gần nhất cùng tầng. */
+// Lấy tên mốc tại một node (phòng chứa node hoặc phòng gần nhất cùng tầng).
 function landmarkOf(
   nodeId: string,
   graph: RoutingGraph,
@@ -157,11 +151,7 @@ function classifyTurn(angle: number): StepKind {
   return "straight";
 }
 
-/**
- * Dựng danh sách chỉ đường gồm các mốc ngã rẽ / lên xuống tầng từ chuỗi node.
- * Trục x sang phải, y hướng lên khi nhìn từ trên xuống (z hướng lên),
- * nên tích có hướng dương nghĩa là rẽ trái.
- */
+// Dựng danh sách chỉ dẫn ngã rẽ và chuyển tầng từ chuỗi node.
 function buildSteps(
   pathNodes: DbNode[],
   graph: RoutingGraph,
@@ -265,10 +255,7 @@ const isElevator = (graph: RoutingGraph, labels: Map<string, RoomLabel>, nodeId:
   return solidId !== undefined && labels.get(solidId)?.spacetype?.toLowerCase() === "elevator";
 };
 
-/**
- * Các cung được phép đi. Khi có sự cố cháy, bỏ cung nối giữa hai tầng thang máy
- * (trục thang máy): theo quy định PCCC không dùng thang máy để thoát nạn.
- */
+// Lọc các cung được phép đi (bỏ trục thang máy khi có cháy theo quy định PCCC).
 function usableArcs(graph: RoutingGraph, labels: Map<string, RoomLabel>, fire: FireContext) {
   if (!fire) return graph.arcs;
   return graph.arcs.filter((arc) =>
@@ -283,7 +270,7 @@ function shorter(a: PathResult | null, b: PathResult) {
   return b.success && (a === null || (b.totalCost ?? Infinity) < (a.totalCost ?? Infinity)) ? b : a;
 }
 
-/** Chuyển kết quả Dijkstra thành tuyến hiển thị: toạ độ, đoạn nguy hiểm, mốc chỉ đường. */
+// Chuyển kết quả Dijkstra thành tuyến hiển thị kèm chỉ dẫn và cờ nguy hiểm.
 function toRoute(
   best: PathResult,
   graph: RoutingGraph,
@@ -323,7 +310,7 @@ function toRoute(
   };
 }
 
-/** Tìm đường ngắn nhất giữa hai phòng (thử mọi node của phòng xuất phát), né vùng cháy nếu có. */
+// Tìm đường ngắn nhất giữa hai phòng, né vùng cháy nếu có.
 export function findRoomRoute(
   graph: RoutingGraph,
   labels: Map<string, RoomLabel>,
@@ -362,7 +349,7 @@ export function findRoomRoute(
   return toRoute(best, graph, labels, fire, "room", startId, startName, () => ({ id: endId, name: endName }));
 }
 
-/** Tìm lối thoát hiểm gần nhất (node is_emergency_exit) từ một phòng, né vùng cháy nếu có. */
+// Tìm lối thoát hiểm gần nhất từ một phòng, né vùng cháy nếu có.
 export function findExitRoute(
   graph: RoutingGraph,
   labels: Map<string, RoomLabel>,

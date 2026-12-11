@@ -13,13 +13,7 @@ import {
   type DbVoxelState,
 } from "./dijkstra";
 
-// ==========================================
-// 2. HÀM TẢI DỮ LIỆU TỪ SUPABASE
-// ==========================================
-
-/**
- * Gọi 1 lần khi mở web để lấy toàn bộ node, arc, danh sách phòng và kịch bản cháy
- */
+// Tải toàn bộ dữ liệu mạng lưới, phòng và kịch bản cháy từ Supabase.
 export async function loadHospitalRoutingData() {
   const supabase = getSupabaseClient();
 
@@ -79,10 +73,7 @@ export async function loadHospitalRoutingData() {
   return { nodes, arcs, rooms, gridConfig, scenarios };
 }
 
-/**
- * Chỉ tải các ô Voxel có khói/nhiệt vượt ngưỡng cảnh báo để không làm nặng máy
- * (đọc theo trang để không bị Supabase cắt ở 1000 dòng).
- */
+// Tải các ô voxel vượt ngưỡng cảnh báo theo kịch bản và bước thời gian.
 export async function loadFireVoxels(
   scenarioId: string,
   timeStep: number,

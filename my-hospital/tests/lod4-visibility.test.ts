@@ -1,7 +1,4 @@
-/**
- * Unit test (không cần database): kiểm tra hiển thị lớp chi tiết LOD 4 theo
- * mức hiển thị được chọn (không phụ thuộc khoảng cách cuộn camera) và theo tầng.
- */
+// Unit test kiểm tra bật/tắt lớp LOD 4 theo mức hiển thị và theo tầng.
 import * as THREE from "three";
 import { describe, expect, test } from "vitest";
 import { updateFloorScene } from "@/component/Floor/useFloorScene";

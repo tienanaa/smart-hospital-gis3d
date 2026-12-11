@@ -1,10 +1,7 @@
 import { connection } from "next/server";
 import { getFireScenarios, getGridConfig } from "@/lib/repositories/fire.repository";
 
-/**
- * GET /api/v1/fire-scenarios
- * Danh sách kịch bản cháy (kèm các bước thời gian có dữ liệu) và cấu hình lưới voxel.
- */
+// Trả về danh sách kịch bản cháy (kèm timeSteps) và cấu hình lưới voxel.
 export async function GET() {
   await connection();
   try {
