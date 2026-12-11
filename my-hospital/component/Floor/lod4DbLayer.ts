@@ -24,9 +24,23 @@ export type DbStair = {
   direction: StairDirection;
 };
 
+export type DbBench = {
+  benchid: string;
+  solidid: string | null;
+  floor_level: number;
+  x: number;
+  y: number;
+  z: number;
+  angle: number;
+  length: number;
+  depth: number;
+  compact: boolean;
+};
+
 export type Lod4DbData = {
   doors: DbDoor[];
   stairs: DbStair[];
+  benches: DbBench[];
 };
 
 const defaultFloorHeight = 4;
@@ -40,6 +54,12 @@ const lod4DbConfig = {
   flightGap: 0.08,
   landingRatio: 0.3,
   maxLandingDepth: 0.55,
+  benchSeatHeight: 0.46,
+  benchSeatThickness: 0.12,
+  benchBackThickness: 0.1,
+  benchBackHeight: 0.48,
+  benchBackOffsetZ: 0.28,
+  benchLegSize: 0.08,
 } as const;
 
 type Lod4DbAssets = {
@@ -48,6 +68,8 @@ type Lod4DbAssets = {
   doorMaterial: THREE.MeshStandardMaterial;
   stepMaterial: THREE.MeshStandardMaterial;
   landingMaterial: THREE.MeshStandardMaterial;
+  benchWood: THREE.MeshStandardMaterial;
+  benchMetal: THREE.MeshStandardMaterial;
 };
 
 function createAssets(): Lod4DbAssets {
@@ -57,21 +79,24 @@ function createAssets(): Lod4DbAssets {
     doorMaterial: new THREE.MeshStandardMaterial({ color: 0x9a6b45, roughness: 0.75 }),
     stepMaterial: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.7 }),
     landingMaterial: new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.75 }),
+    benchWood: new THREE.MeshStandardMaterial({ color: 0x8b6245, roughness: 0.75 }),
+    benchMetal: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.35 }),
   };
 }
 
-/** Tải dữ liệu cửa (udm_door) và cầu thang (udm_stair) từ API /api/v1/lod4. */
+/** Tải dữ liệu cửa (udm_door), cầu thang (udm_stair) và băng ghế (udm_bench) từ API /api/v1/lod4. */
 export async function loadLod4DbData(): Promise<Lod4DbData> {
   try {
     const response = await fetch("/api/v1/lod4", { cache: "no-store" });
-    if (!response.ok) return { doors: [], stairs: [] };
+    if (!response.ok) return { doors: [], stairs: [], benches: [] };
     const body = (await response.json()) as Partial<Lod4DbData>;
     return {
       doors: Array.isArray(body.doors) ? body.doors : [],
       stairs: Array.isArray(body.stairs) ? body.stairs : [],
+      benches: Array.isArray(body.benches) ? body.benches : [],
     };
   } catch {
-    return { doors: [], stairs: [] };
+    return { doors: [], stairs: [], benches: [] };
   }
 }
 
@@ -205,12 +230,47 @@ function addDbStairMesh(
   layer.add(group);
 }
 
+function addDbBenchMesh(layer: THREE.Group, bench: DbBench, level: number, assets: Lod4DbAssets) {
+  const group = new THREE.Group();
+  group.name = `db-bench-${bench.benchid}`;
+  group.userData.level = level;
+  group.userData.compact = bench.compact;
+  group.position.set(bench.x, bench.y, bench.z);
+  group.rotation.z = bench.angle;
+
+  const seatHeight = lod4DbConfig.benchSeatHeight;
+  const seat = new THREE.Mesh(assets.unitBox, assets.benchWood);
+  seat.scale.set(bench.length, bench.depth, lod4DbConfig.benchSeatThickness);
+  seat.position.z = seatHeight;
+  group.add(seat);
+
+  const back = new THREE.Mesh(assets.unitBox, assets.benchWood);
+  back.scale.set(bench.length, lod4DbConfig.benchBackThickness, lod4DbConfig.benchBackHeight);
+  back.position.set(
+    0,
+    bench.depth / 2 + lod4DbConfig.benchBackThickness / 2,
+    seatHeight + lod4DbConfig.benchBackOffsetZ,
+  );
+  group.add(back);
+
+  const legCount = Math.max(2, Math.ceil(bench.length / 1.5) + 1);
+  for (let index = 0; index < legCount; index += 1) {
+    const along = (index / (legCount - 1) - 0.5) * bench.length * 0.9;
+    const leg = new THREE.Mesh(assets.unitBox, assets.benchMetal);
+    leg.scale.set(lod4DbConfig.benchLegSize, lod4DbConfig.benchLegSize, seatHeight);
+    leg.position.set(along, 0, seatHeight / 2);
+    group.add(leg);
+  }
+
+  layer.add(group);
+}
+
 /**
- * Gắn cửa (udm_door) và cầu thang (udm_stair) từ Supabase vào lod4Layer có sẵn.
+ * Gắn cửa (udm_door), cầu thang (udm_stair) và băng ghế (udm_bench) từ Supabase vào lod4Layer có sẵn.
  * Nếu DB đã có dữ liệu cửa, tự thay thế các cửa tính tay cũ (room-door-*) để không bị trùng.
  */
 export function applyLod4DbLayer(layer: THREE.Group, data: Lod4DbData, rooms: Room[]) {
-  const removePrefixes = ["db-door-", "db-stair-"];
+  const removePrefixes = ["db-door-", "db-stair-", "db-bench-", "corridor-bench", "compact-corridor-bench"];
   if (data.doors.length > 0) removePrefixes.push("room-door-");
 
   for (const child of [...layer.children]) {
@@ -219,7 +279,7 @@ export function applyLod4DbLayer(layer: THREE.Group, data: Lod4DbData, rooms: Ro
     }
   }
 
-  if (!data.doors.length && !data.stairs.length) return;
+  if (!data.doors.length && !data.stairs.length && !data.benches.length) return;
 
   const roomById = new Map(rooms.map((room) => [room.solid.solidid, room]));
   const assets = createAssets();
@@ -235,5 +295,13 @@ export function applyLod4DbLayer(layer: THREE.Group, data: Lod4DbData, rooms: Ro
     const fromRoom = roomById.get(stair.from_solidid);
     if (!fromRoom) continue;
     addDbStairMesh(layer, stair, fromRoom, roomById.get(stair.to_solidid), assets);
+  }
+
+  for (const bench of data.benches) {
+    const room = bench.solidid ? roomById.get(bench.solidid) : undefined;
+    const level = Number.isFinite(bench.floor_level)
+      ? bench.floor_level
+      : room?.level ?? Math.round(bench.z / defaultFloorHeight) + 1;
+    addDbBenchMesh(layer, bench, level, assets);
   }
 }

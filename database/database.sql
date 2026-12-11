@@ -156,3 +156,17 @@ CREATE TABLE public.udm_stair (
   CONSTRAINT udm_stair_to_solidid_fkey FOREIGN KEY (to_solidid) REFERENCES public.udm_solid(solidid),
   CONSTRAINT udm_stair_arcid_fkey FOREIGN KEY (arcid) REFERENCES public.arc(arcid)
 );
+CREATE TABLE public.udm_bench (
+  benchid character varying NOT NULL,
+  solidid character varying,
+  floor_level smallint NOT NULL DEFAULT 1,
+  x double precision NOT NULL,
+  y double precision NOT NULL,
+  z double precision NOT NULL DEFAULT 0,
+  angle double precision NOT NULL DEFAULT 0,
+  length double precision NOT NULL DEFAULT 1.5 CHECK (length > 0::double precision),
+  depth double precision NOT NULL DEFAULT 0.42 CHECK (depth > 0::double precision),
+  compact boolean NOT NULL DEFAULT false,
+  CONSTRAINT udm_bench_pkey PRIMARY KEY (benchid),
+  CONSTRAINT udm_bench_solidid_fkey FOREIGN KEY (solidid) REFERENCES public.udm_solid(solidid)
+);

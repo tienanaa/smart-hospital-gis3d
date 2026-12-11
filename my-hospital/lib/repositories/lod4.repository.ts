@@ -24,6 +24,19 @@ export type UdmStair = {
   direction: StairDirection;
 };
 
+export type UdmBench = {
+  benchid: string;
+  solidid: string | null;
+  floor_level: number;
+  x: number;
+  y: number;
+  z: number;
+  angle: number;
+  length: number;
+  depth: number;
+  compact: boolean;
+};
+
 type Table<Row extends Record<string, unknown>> = {
   Row: Row;
   Insert: Partial<Row>;
@@ -36,6 +49,7 @@ type Lod4Database = {
     Tables: {
       udm_door: Table<UdmDoor>;
       udm_stair: Table<UdmStair>;
+      udm_bench: Table<UdmBench>;
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;
@@ -64,6 +78,16 @@ export async function getStairs(): Promise<UdmStair[]> {
     .from("udm_stair")
     .select("*")
     .order("stairid");
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** Danh sách băng ghế hành lang/sảnh chờ (udm_bench). */
+export async function getBenches(): Promise<UdmBench[]> {
+  const { data, error } = await getLod4Client()
+    .from("udm_bench")
+    .select("*")
+    .order("benchid");
   if (error) throw error;
   return data ?? [];
 }
