@@ -223,7 +223,7 @@ export default function Floor() {
     if (model) {
       updateFloorScene(model, level, roomId, showMarks
         ? { start: routeStart, end: markEnd }
-        : { start: null, end: null }, shownFire !== null, showExterior, showLod4);
+        : { start: null, end: null }, shownFire !== null, showExterior, true);
     }
   }, [model, level, roomId, route, showMarks, routeStart, markEnd, shownFire, lod4DbData, showExterior, showLod4]);
 
@@ -372,7 +372,7 @@ export default function Floor() {
               className="rounded-lg border border-white/20 px-3 py-2 text-sm font-medium hover:bg-white/15 aria-pressed:bg-sky-700 disabled:opacity-40">
               Mặt ngoài
             </button>
-            <div role="group" aria-label="Chọn mức hiển thị"
+            {/* <div role="group" aria-label="Chọn mức hiển thị"
               className="flex flex-col gap-1.5 rounded-lg border border-white/20 p-1.5">
               <span className="px-1 text-xs font-medium text-slate-300">Mức hiện</span>
               <div className="grid grid-cols-2 gap-1">
@@ -391,7 +391,7 @@ export default function Floor() {
                   LOD 4
                 </button>
               </div>
-            </div>
+            </div> */}
             <button ref={listButtonRef} type="button" disabled={!visibleRooms.length}
             aria-expanded={showList} aria-controls={showList ? "room-popup" : undefined}
             onClick={() => {

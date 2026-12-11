@@ -17,7 +17,7 @@ export function updateFloorScene(
   /** Hiển thị mặt ngoài tòa nhà khi xem toàn bệnh viện ở chế độ thường */
   showExterior = true,
   /** Hiển thị chi tiết hành lang LOD 4 (cửa, băng ghế, cầu thang) */
-  showLod4 = false,
+  showLod4 = true,
 ) {
   for (const floor of model.floors) {
     floor.group.visible = level === null || floor.level === level;

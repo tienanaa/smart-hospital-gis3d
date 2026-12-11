@@ -154,7 +154,7 @@ export function buildFloorModel(data: GeometryData): FloorModel {
   const groups = new Map<number, THREE.Group>();
   const lod4Layer = new THREE.Group();
   lod4Layer.name = "lod-4-details";
-  lod4Layer.visible = false;
+  lod4Layer.visible = true;
   const rooms: Room[] = [];
   const roomFootprints: Lod4Footprint[] = [];
   let skippedCount = 0;
