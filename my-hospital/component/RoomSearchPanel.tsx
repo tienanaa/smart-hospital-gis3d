@@ -14,15 +14,10 @@ import {
 import { loadFireVoxels, loadHospitalRoutingData } from "../lib/routingData.server";
 
 interface RoomSearchPanelProps {
-  /** Kịch bản cháy đang chọn trên giao diện chính (mặc định S1: Bình thường) */
   scenarioId?: string;
-  /** Mốc thời gian mô phỏng cháy (mặc định 1) */
   timeStep?: number;
-  /** Nhận nodeid nếu người dùng click chọn điểm xuất phát trực tiếp trên mô hình 3D */
   externalStartNodeId?: string;
-  /** Callback gửi kết quả lộ trình (chứa pathCoords) sang component 3D để vẽ đường */
   onPathFound?: (result: PathResult | null) => void;
-  /** Callback khi người dùng chọn 1 phòng (dùng để focus camera 3D vào phòng đó) */
   onSelectRoom?: (room: RoomOption) => void;
 }
 
@@ -51,7 +46,7 @@ export default function RoomSearchPanel({
   const [calculating, setCalculating] = useState<boolean>(false);
   const [pathResult, setPathResult] = useState<PathResult | null>(null);
 
-  // 1. Tải dữ liệu phòng và đồ thị khi mở trang
+  // Tải dữ liệu phòng và đồ thị khi mở trang.
   useEffect(() => {
     let isMounted = true;
 
@@ -87,19 +82,19 @@ export default function RoomSearchPanel({
     };
   }, [externalStartNodeId]);
 
-  // Đồng bộ nếu người dùng click chọn phòng xuất phát từ mô hình 3D
+  // Đồng bộ điểm xuất phát khi chọn từ mô hình 3D.
   useEffect(() => {
     if (externalStartNodeId) {
       setStartNodeId(externalStartNodeId);
     }
   }, [externalStartNodeId]);
 
-  // 2. Lọc danh sách phòng theo từ khóa nhập vào
+  // Lọc danh sách phòng theo từ khóa tìm kiếm.
   const filteredRooms = useMemo(() => {
     return searchRooms(rooms, keyword);
   }, [rooms, keyword]);
 
-  // 3. Xử lý khi người dùng chọn 1 phòng trong danh sách gợi ý
+  // Chọn phòng đích và chạy tìm đường.
   const handlePickRoom = async (room: RoomOption) => {
     setSelectedRoom(room);
     setKeyword(`${room.name} (Tầng ${room.floor_level})`);
@@ -110,7 +105,7 @@ export default function RoomSearchPanel({
     await runPathfinding("ROOM", room.nodeid);
   };
 
-  // 4. Chạy thuật toán tìm đường (tới phòng đích hoặc tới lối thoát hiểm gần nhất)
+  // Chạy tìm đường tới phòng đích hoặc lối thoát hiểm gần nhất.
   const runPathfinding = async (
     mode: "ROOM" | "EXIT",
     targetNodeId?: string,

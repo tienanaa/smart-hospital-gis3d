@@ -31,7 +31,7 @@ export async function loadFireOverview(): Promise<FireOverview> {
 
 const voxelCache = new Map<string, Promise<DbVoxelState[]>>();
 
-/** Voxel vượt ngưỡng cảnh báo của một kịch bản tại một bước (có cache phía client). */
+// Tải voxel vượt ngưỡng cảnh báo theo kịch bản và bước thời gian (có cache phía client).
 export function loadFireVoxels(scenarioId: string, timeStep: number): Promise<DbVoxelState[]> {
   const key = `${scenarioId}:${timeStep}`;
   let request = voxelCache.get(key);

@@ -17,14 +17,14 @@ function clearLayer(layer: THREE.Group) {
   }
 }
 
-/** Màu ô: đỏ = vượt ngưỡng chặn (không thể đi qua), cam = nóng, xám = khói. */
+// Phân màu voxel theo ngưỡng: đỏ (chặn), cam (nóng), xám (khói).
 function voxelColor(voxel: DbVoxelState, config: DbVoxelGridConfig) {
   if (voxel.smoke_density >= config.smoke_block || voxel.temperature >= config.temp_block) return blockedColor;
   if (voxel.temperature >= config.temp_penalty) return hotColor;
   return smokeColor;
 }
 
-/** Vẽ các ô voxel khói/nhiệt thành khối hộp bán trong suốt, gom theo tầng để lọc hiển thị. */
+// Vẽ các ô voxel khói/nhiệt bằng InstancedMesh gom theo tầng.
 export function drawFire(layer: THREE.Group, voxels: DbVoxelState[] | null, config: DbVoxelGridConfig | null) {
   clearLayer(layer);
   if (!voxels?.length || !config) return;

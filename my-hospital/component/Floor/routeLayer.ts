@@ -8,7 +8,7 @@ const startColor = 0x22c55e;
 const endColor = 0xef4444;
 
 function overlayMaterial(color: number) {
-  // Luôn vẽ đè lên khối phòng để tuyến đường không bị che khuất.
+  // Vẽ đè lên khối phòng để tuyến đường không bị che khuất.
   return new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true });
 }
 
@@ -43,10 +43,7 @@ function addMarker(layer: THREE.Group, point: THREE.Vector3, color: number, leve
   ring.position.copy(point);
 }
 
-/**
- * Vẽ lại tuyến đường (ống màu cam + điểm đầu xanh, điểm cuối đỏ) vào layer.
- * Đoạn đi qua vùng khói/nhiệt (`hazards[i]`) tô màu đỏ.
- */
+// Vẽ tuyến đường 3D (đoạn nguy hiểm tô đỏ, điểm đầu xanh, điểm cuối đỏ).
 export function drawRoute(layer: THREE.Group, points: RoutePoint[] | null, hazards: boolean[] = []) {
   clearLayer(layer);
   if (!points || points.length < 2) return;
@@ -66,7 +63,7 @@ export function drawRoute(layer: THREE.Group, points: RoutePoint[] | null, hazar
   addMarker(layer, positions[positions.length - 1], endColor, points[points.length - 1].level);
 }
 
-/** Ẩn các đối tượng (đoạn tuyến, ô khói) không thuộc tầng đang xem. */
+// Lọc hiển thị các đối tượng trong layer theo tầng đang xem.
 export function filterLayerByLevel(layer: THREE.Group, level: number | null) {
   for (const child of layer.children) {
     const levels = child.userData.levels as number[] | undefined;

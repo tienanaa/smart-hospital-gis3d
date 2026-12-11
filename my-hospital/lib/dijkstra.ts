@@ -1,9 +1,4 @@
-// Thuật toán thuần (không phụ thuộc Supabase) để dùng được cả ở client.
-// Các hàm tải dữ liệu trực tiếp từ Supabase nằm ở lib/routingData.server.ts
-
-// ==========================================
-// 1. KIỂU DỮ LIỆU KHỚP VỚI SUPABASE
-// ==========================================
+// Kiểu dữ liệu khớp với Supabase.
 
 export interface DbNode {
   nodeid: string;
@@ -93,9 +88,7 @@ interface AdjacencyEdge {
   arcid: string;
 }
 
-// ==========================================
-// 3. TÌM KIẾM PHÒNG (GHÉP UDM_SOLID + NODE_SOLID)
-// ==========================================
+// Tìm kiếm phòng (ghép udm_solid và node_solid).
 
 export function buildRoomOptions(
   udmSolids: DbUdmSolid[],
@@ -155,7 +148,7 @@ function normalizeVietnamese(str: string): string {
     .replace(/\s+/g, " ");
 }
 
-/** Extract author names from object or JSON string metadata. */
+// Trích xuất tên tác giả từ metadata dạng object hoặc JSON string.
 export function getRoomAuthors(metadata: unknown): string {
   let parsed = metadata;
   if (typeof parsed === "string") {
@@ -203,9 +196,7 @@ export function searchRooms(
   });
 }
 
-// ==========================================
-// 4. ĐÁNH GIÁ ĐỘ AN TOÀN CUNG ĐƯỜNG QUA VOXEL
-// ==========================================
+// Đánh giá độ an toàn cung đường qua trường voxel.
 
 function calcDistance3D(a: DbNode, b: DbNode): number {
   return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
@@ -258,9 +249,7 @@ export function evaluateArcSafety(
   return { blocked: false, multiplier: maxMultiplier };
 }
 
-// ==========================================
-// 5. THUẬT TOÁN DIJKSTRA 3D (THƯỜNG & THOÁT HIỂM)
-// ==========================================
+// Thuật toán Dijkstra 3D cho tìm đường thường và thoát hiểm.
 
 export function findShortestPath(
   startNodeId: string,
@@ -426,9 +415,7 @@ export function findShortestPath(
   };
 }
 
-/**
- * Tìm lối thoát hiểm gần nhất (tự động lọc các nút có is_emergency_exit = true)
- */
+// Tìm lối thoát hiểm gần nhất (các nút is_emergency_exit = true).
 export function findNearestEmergencyExit(
   startNodeId: string,
   nodes: DbNode[],

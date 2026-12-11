@@ -1,10 +1,4 @@
-/**
- * Kiểm tra mạng lưới đường đi ở trạng thái bình thường (không có kịch bản cháy):
- * mọi phòng đều phải được nối vào mạng lưới và đi tới được từ mọi phòng khác.
- *
- * Test đọc dữ liệu thật từ Supabase (cấu hình trong .env), vẫn tôn trọng cột
- * arc.is_blocked giống hệt khi chạy trên giao diện.
- */
+// Kiểm thử tích hợp tính liên thông mạng đường đi trên dữ liệu Supabase thực tế.
 import { existsSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, test } from "vitest";
@@ -72,8 +66,7 @@ describe.skipIf(!data)("Mạng lưới đường đi – trạng thái bình th�
     expect(unlinked, "Các phòng chưa gắn node nên không thể tìm đường tới").toEqual([]);
   });
 
-  // Phòng mốc: phòng đi được tới nhiều phòng nhất (nằm trong mạng lưới chính).
-  // So từng phòng với phòng mốc để lỗi chỉ báo đúng phòng bị cô lập, không lan ra mọi phòng.
+  // Chọn phòng mốc liên thông nhiều nhất để khoanh vùng đúng phòng bị cô lập nếu có lỗi.
   const reachableCount = (id: string) => routableRooms
     .filter((other) => other.solidid !== id && findRoomRoute(graph, labels, id, other.solidid).ok).length;
   const hub = routableRooms

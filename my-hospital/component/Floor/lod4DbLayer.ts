@@ -192,7 +192,7 @@ function addDbStairMesh(
     group.add(mesh);
   };
 
-  // Vế 1: đi từ mép hành lang tầng dưới vào phía trong lên chiếu nghỉ (nửa chiều cao tầng)
+  // Vế 1 đi từ tầng dưới lên chiếu nghỉ giữa tầng.
   for (let index = 0; index < halfSteps; index += 1) {
     const progress = (index + 0.5) / halfSteps;
     const along = positive
@@ -203,7 +203,7 @@ function addDbStairMesh(
     addBox(along, centerCross - crossOffset, zTop, stepTread, flightWidth, height, assets.stepMaterial);
   }
 
-  // Chiếu nghỉ giữa tầng nằm sát phía tường ngoài
+  // Chiếu nghỉ giữa tầng.
   const landingAlong = positive
     ? maxAlong - landingDepth / 2
     : minAlong + landingDepth / 2;
@@ -217,7 +217,7 @@ function addDbStairMesh(
     assets.landingMaterial,
   );
 
-  // Vế 2: quay ngược từ chiếu nghỉ đi lên tới đúng mép hành lang tầng trên
+  // Vế 2 đi ngược từ chiếu nghỉ lên tầng trên.
   for (let index = 0; index < halfSteps; index += 1) {
     const progress = (index + 0.5) / halfSteps;
     const along = positive
@@ -238,9 +238,10 @@ function addDbBenchMesh(layer: THREE.Group, bench: DbBench, level: number, asset
   group.position.set(bench.x, bench.y, bench.z);
   group.rotation.z = bench.angle;
 
+  const seatDepth = bench.depth > 0 ? bench.depth : 0.42;
   const seatHeight = lod4DbConfig.benchSeatHeight;
   const seat = new THREE.Mesh(assets.unitBox, assets.benchWood);
-  seat.scale.set(bench.length, bench.depth, lod4DbConfig.benchSeatThickness);
+  seat.scale.set(bench.length, seatDepth, lod4DbConfig.benchSeatThickness);
   seat.position.z = seatHeight;
   group.add(seat);
 
@@ -248,7 +249,7 @@ function addDbBenchMesh(layer: THREE.Group, bench: DbBench, level: number, asset
   back.scale.set(bench.length, lod4DbConfig.benchBackThickness, lod4DbConfig.benchBackHeight);
   back.position.set(
     0,
-    bench.depth / 2 + lod4DbConfig.benchBackThickness / 2,
+    seatDepth / 2 + lod4DbConfig.benchBackThickness / 2,
     seatHeight + lod4DbConfig.benchBackOffsetZ,
   );
   group.add(back);

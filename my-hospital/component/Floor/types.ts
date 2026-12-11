@@ -26,14 +26,10 @@ export type FloorModel = {
   floors: FloorGroup[];
   rooms: Room[];
   skippedCount: number;
-  /** Lớp vẽ tuyến đường tìm được */
   routeLayer: THREE.Group;
-  /** Lớp vẽ voxel khói/nhiệt của kịch bản cháy */
   fireLayer: THREE.Group;
-  /** Chi tiết hành lang (cửa, băng ghế, cầu thang), hiển thị khi chọn mức LOD 4 */
   lod4Layer: THREE.Group;
   lod4Warnings: string[];
-  /** Lớp vỏ mặt ngoài bệnh viện (tự động ẩn khi xem từng tầng hoặc có cháy) */
   exteriorLayer?: THREE.Group;
 };
 

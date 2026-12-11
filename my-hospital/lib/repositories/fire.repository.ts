@@ -7,13 +7,12 @@ export type VoxelGridConfig = Tables["voxel_grid_config"]["Row"];
 export type VoxelState = Tables["voxel_state"]["Row"];
 
 export type FireScenarioSummary = FireScenario & {
-  /** Các bước thời gian có dữ liệu voxel (rỗng với kịch bản bình thường) */
   timeSteps: number[];
 };
 
 export const defaultGridConfigId = "MAIN_BUILDING";
 
-// Supabase giới hạn số dòng mỗi lần truy vấn (mặc định 1000) nên phải đọc theo trang.
+// Đọc theo trang 1000 dòng để tránh giới hạn mặc định của Supabase.
 const pageSize = 1000;
 
 export async function getGridConfig(configId = defaultGridConfigId): Promise<VoxelGridConfig | null> {
@@ -29,7 +28,7 @@ export async function getGridConfig(configId = defaultGridConfigId): Promise<Vox
 async function getTimeSteps(scenarioId: string): Promise<number[]> {
   const supabase = getSupabaseClient();
   const steps: number[] = [];
-  // Lấy lần lượt bước kế tiếp lớn hơn bước trước: chỉ vài truy vấn nhỏ thay vì quét cả bảng.
+  // Lấy lần lượt từng time_step tăng dần thay vì quét cả bảng.
   for (let last = -Infinity; ;) {
     let query = supabase
       .from("voxel_state")
@@ -57,11 +56,7 @@ export async function getFireScenarios(): Promise<FireScenarioSummary[]> {
   })));
 }
 
-/**
- * Voxel khói/nhiệt của một kịch bản tại một bước thời gian.
- * Mặc định chỉ trả các ô vượt ngưỡng cảnh báo (ảnh hưởng tới tìm đường);
- * `includeAll` trả toàn bộ ô có dữ liệu.
- */
+// Lấy voxel khói/nhiệt theo kịch bản và bước thời gian (mặc định chỉ lọc ô vượt ngưỡng cảnh báo).
 export async function getVoxels(
   scenarioId: string,
   timeStep: number,

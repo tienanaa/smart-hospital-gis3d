@@ -3,7 +3,7 @@ import type { Json } from "@/lib/db/database.types";
 import type { Vertex, Edge, Solid, Face, GeometryData, FloorModel, Room } from "./types";
 import { makeRoomLabel } from "./roomLabel";
 import { roomName } from "./RoomDetails";
-import { computeLod4Layout, lod4Config, type Lod4Door, type Lod4Footprint } from "./lod4Layout";
+
 import { buildExteriorLayer } from "./exteriorLayer";
 
 const roomHeight = 3;
@@ -156,7 +156,6 @@ export function buildFloorModel(data: GeometryData): FloorModel {
   lod4Layer.name = "lod-4-details";
   lod4Layer.visible = true;
   const rooms: Room[] = [];
-  const roomFootprints: Lod4Footprint[] = [];
   let skippedCount = 0;
 
   for (const solid of data.solids) {
@@ -189,9 +188,6 @@ export function buildFloorModel(data: GeometryData): FloorModel {
     const geometry = makeRoomGeometry(polygon);
     const baseZ = polygon.reduce((sum, vertex) => sum + vertex.z, 0) /
       polygon.length;
-    const metadataRoomName = solid.metadata && typeof solid.metadata === "object" && !Array.isArray(solid.metadata) &&
-      typeof solid.metadata.name === "string" ? solid.metadata.name : "";
-    roomFootprints.push({ solidId: solid.solidid, name: metadataRoomName, spaceType: solid.spacetype, level, polygon, baseZ });
     const material = new THREE.MeshStandardMaterial({
       color: getRoomColor(solid),
       transparent: true,
@@ -226,12 +222,6 @@ export function buildFloorModel(data: GeometryData): FloorModel {
     group.add(makeFloorSlab(group));
   }
 
-  const lod4Layout = computeLod4Layout(roomFootprints, data.nodes, data.nodeSolids, data.arcs, data.nodeDataWarnings);
-  if (lod4Layout.doors.length) {
-    const lod4Assets = createLod4Assets();
-    for (const door of lod4Layout.doors) addDoorMesh(lod4Layer, door, lod4Assets);
-  }
-
   return {
     floors: [...groups.entries()]
       .sort(([levelA], [levelB]) => levelA - levelB)
@@ -241,44 +231,11 @@ export function buildFloorModel(data: GeometryData): FloorModel {
     routeLayer: Object.assign(new THREE.Group(), { name: "route" }),
     fireLayer: Object.assign(new THREE.Group(), { name: "fire" }),
     lod4Layer,
-    lod4Warnings: lod4Layout.warnings,
+    lod4Warnings: [],
     exteriorLayer: buildExteriorLayer(rooms),
   };
 }
 
-type Lod4Assets = {
-  unitBox: THREE.BoxGeometry;
-  frameMaterial: THREE.MeshStandardMaterial;
-  doorMaterial: THREE.MeshStandardMaterial;
-};
-
-function createLod4Assets(): Lod4Assets {
-  return {
-    unitBox: new THREE.BoxGeometry(1, 1, 1),
-    frameMaterial: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 }),
-    doorMaterial: new THREE.MeshStandardMaterial({ color: 0x9a6b45, roughness: 0.75 }),
-  };
-}
-
-function addDoorMesh(layer: THREE.Group, door: Lod4Door, assets: Lod4Assets) {
-  const group = new THREE.Group();
-  group.name = `room-door-${door.solidId}`;
-  group.userData.level = door.level;
-  const tangentAngle = Math.atan2(door.tangent.y, door.tangent.x);
-  const localY = { x: -door.tangent.y, y: door.tangent.x };
-  const normalSign = door.normal.x * localY.x + door.normal.y * localY.y >= 0 ? 1 : -1;
-  group.position.set(door.position.x + door.normal.x * 0.06, door.position.y + door.normal.y * 0.06, door.baseZ);
-  group.rotation.z = tangentAngle;
-  const frame = new THREE.Mesh(assets.unitBox, assets.frameMaterial);
-  frame.scale.set(lod4Config.doorWidth + 0.16, 0.12, lod4Config.doorHeight + 0.12);
-  frame.position.set(0, normalSign * 0.06, (lod4Config.doorHeight + 0.12) / 2);
-  group.add(frame);
-  const leaf = new THREE.Mesh(assets.unitBox, assets.doorMaterial);
-  leaf.scale.set(lod4Config.doorWidth, 0.06, lod4Config.doorHeight);
-  leaf.position.set(0, normalSign * 0.07, lod4Config.doorHeight / 2);
-  group.add(leaf);
-  layer.add(group);
-}
 function makeFloorSlab(rooms: THREE.Group) {
   const bounds = new THREE.Box3().setFromObject(rooms);
   const size = bounds.getSize(new THREE.Vector3());

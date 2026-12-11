@@ -77,7 +77,7 @@ export default function Floor() {
     setRouteQuery(null);
   }, []);
 
-  // Giữ trạng thái tìm đường trong ref để callback bấm phòng (truyền vào scene 3D) luôn ổn định.
+  // Giữ trạng thái tìm đường trong ref để callback chọn phòng luôn ổn định.
   const routeUiRef = useRef({
     open: false, mode: "room" as RouteMode, pick: null as RouteEnd | null, start: null as string | null,
   });
@@ -88,7 +88,7 @@ export default function Floor() {
   const selectRoom = useCallback((id: string) => {
     const ui = routeUiRef.current;
     if (ui.open) {
-      // Đang mở popup tìm đường: bấm phòng để gán điểm bắt đầu rồi điểm kết thúc.
+      // Gán phòng vừa bấm làm điểm đầu hoặc điểm cuối khi popup tìm đường đang mở.
       const which = ui.mode === "exit" ? "start" : ui.pick ?? (ui.start ? "end" : "start");
       setRouteEndpoint(which, id);
       setPickTarget(null);
@@ -166,7 +166,7 @@ export default function Floor() {
     return () => { active = false; };
   }, [fireActive, scenarioId, timeStep]);
 
-  // Phát mô phỏng: tự chuyển lần lượt các bước thời gian.
+  // Tự chuyển lần lượt các bước thời gian khi đang phát mô phỏng.
   useEffect(() => {
     if (!playing || timeSteps.length < 2) return;
     const timer = window.setInterval(() => {
@@ -175,7 +175,7 @@ export default function Floor() {
     return () => window.clearInterval(timer);
   }, [playing, timeSteps]);
 
-  // Trong lúc tải bước mới vẫn dùng dữ liệu bước trước của cùng kịch bản để tuyến không bị nháy.
+  // Giữ tạm dữ liệu bước trước trong lúc tải bước mới để tránh nháy tuyến.
   const shownFire = fireActive && fireData?.scenarioId === scenarioId ? fireData : null;
   const fireLoading = fireActive && !(shownFire && shownFire.timeStep === timeStep);
   const fireContext = useMemo<FireContext>(() => shownFire && scenario && fireConfig
@@ -188,7 +188,7 @@ export default function Floor() {
     [rooms],
   );
 
-  // Tuyến được tính lại tự động khi đổi kịch bản / bước thời gian.
+  // Tự tính lại tuyến khi đổi kịch bản hoặc bước thời gian.
   const route = useMemo<RouteResult | null>(() => {
     if (!routeQuery || !graph || (fireActive && !fireContext)) return null;
     return computeRoute(graph, labels, routeQuery, fireContext);
@@ -233,7 +233,7 @@ export default function Floor() {
     .sort((a, b) => a - b);
   const hasGeometry = visibleRooms.some((room) => room.mesh);
 
-  // Giữ cả phòng chưa nối mạng lưới để chọn trên bản đồ vẫn hiện tên (khi tìm sẽ báo rõ lý do).
+  // Giữ cả phòng chưa nối mạng để vẫn hiển thị tên khi chọn trên bản đồ.
   const routeOptions = useMemo<RoomOption[]>(() => rooms
     .map((room) => ({
       solidid: room.solid.solidid,

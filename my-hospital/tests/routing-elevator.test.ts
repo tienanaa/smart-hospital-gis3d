@@ -1,13 +1,4 @@
-/**
- * Unit test (không cần database): khi có sự cố cháy, tuyến đường không được
- * đi bằng thang máy; lúc bình thường thì vẫn được.
- *
- *   Tầng 1:  A ── L1 (thang máy T1) ── S1 (cầu thang T1)
- *                  │                     │
- *   Tầng 2:  B ── L2 (thang máy T2)      S2 (cầu thang T2) ── B
- *
- * Đường thang máy ngắn hơn đường cầu thang.
- */
+// Unit test kiểm tra quy tắc cấm dùng thang máy khi có sự cố cháy.
 import { describe, expect, test } from "vitest";
 import type { DbArc, DbNode, DbVoxelGridConfig } from "@/lib/dijkstra";
 import { buildRoutingGraph, findRoomRoute, type FireContext, type RoomLabel } from "@/component/Floor/routing";
@@ -45,7 +36,7 @@ const config: DbVoxelGridConfig = {
   dx: 0.5, dy: 0.5, dz: 0.5, smoke_penalty: 0.3, smoke_block: 0.6,
   temp_penalty: 60, temp_block: 100, penalty_factor: 3,
 };
-// Kịch bản cháy ở xa tuyến đường: chỉ để bật chế độ "có sự cố".
+// Kịch bản cháy đặt xa tuyến đường chỉ để bật chế độ sự cố.
 const fire: FireContext = {
   scenarioName: "Cháy thử",
   config,

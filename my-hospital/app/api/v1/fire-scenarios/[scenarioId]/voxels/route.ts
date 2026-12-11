@@ -1,10 +1,6 @@
 import { getGridConfig, getVoxels } from "@/lib/repositories/fire.repository";
 
-/**
- * GET /api/v1/fire-scenarios/:scenarioId/voxels?step=3[&all=1]
- * Các ô voxel khói/nhiệt của kịch bản tại một bước thời gian.
- * Mặc định chỉ trả ô vượt ngưỡng cảnh báo; `all=1` trả toàn bộ.
- */
+// Trả về các ô voxel vượt ngưỡng cảnh báo theo kịch bản và bước thời gian (all=1 lấy toàn bộ).
 export async function GET(
   request: Request,
   context: { params: Promise<{ scenarioId: string }> },
